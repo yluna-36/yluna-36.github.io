@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Task Hub">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://yluna-meet-20261124-default-rtdb.asia-southeast1.firebasedatabase.app https:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta name="color-scheme" content="light dark">
+  <script src="theme-init.js"></script>
+  <title>Task Hub · 云端任务中控</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Unlock View (shown until private 256-bit vault key is provided) -->
+  <main id="unlock-view" class="unlock-shell">
+    <section class="unlock-card" aria-labelledby="unlock-title">
+      <div class="unlock-head">
+        <span class="brand-mark" aria-hidden="true">⌘</span>
+        <div>
+          <h1 id="unlock-title">Task Hub · 云端任务中控</h1>
+          <p class="unlock-sub">端到端加密同步 · 仅持有专属密钥可解锁</p>
+        </div>
+      </div>
+
+      <form id="form-unlock" class="unlock-form">
+        <div class="form-field">
+          <label for="unlock-input">粘贴专属解锁链接或 43 位密钥</label>
+          <input type="password" id="unlock-input" required autocomplete="off" spellcheck="false" autofocus placeholder="https://yluna-36.github.io/inner/tasks/#k=...">
+        </div>
+        <label class="remember-row">
+          <input type="checkbox" id="unlock-remember" checked>
+          <span>在这台设备上记住密钥（个人手机 / 电脑推荐，公共设备请取消勾选）</span>
+        </label>
+        <button type="submit" id="btn-unlock-submit" class="btn btn-primary btn-full">解锁并同步云端数据</button>
+        <p id="unlock-status" class="hint-text" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+  </main>
+
+  <!-- Main App View -->
+  <div id="app-view" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">⌘</span>
+          <div class="brand-text">
+            <h1>Task Hub <span class="brand-sub">云端中控</span></h1>
+          </div>
+          <span id="save-badge" class="save-badge tabular" aria-live="polite">云端已同步</span>
+        </div>
+
+        <div class="topbar-actions">
+          <button type="button" id="btn-sync-now" class="btn btn-ghost" title="立即从云端拉取最新状态">
+            ↻ 同步
+          </button>
+          <button type="button" id="btn-open-breakdown" class="btn btn-primary">
+            <span aria-hidden="true">+</span> AI 拆解
+          </button>
+          <button type="button" id="btn-open-update" class="btn btn-secondary">
+            <span aria-hidden="true">✦</span> 碎碎念更新
+          </button>
+          <button type="button" id="btn-open-settings" class="btn btn-ghost">
+            <span id="api-status-dot" class="status-dot" aria-hidden="true"></span>
+            设置
+          </button>
+          <button type="button" id="btn-theme-toggle" class="btn btn-icon" title="切换明暗主题">
+            <span class="theme-opt theme-opt-to-dark">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+              </svg>
+              <span class="visually-hidden">切换到深色主题</span>
+            </span>
+            <span class="theme-opt theme-opt-to-light">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+              </svg>
+              <span class="visually-hidden">切换到浅色主题</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- KPI Overview Strip -->
+      <section class="kpi-grid" aria-label="任务概览">
+        <div class="kpi-card">
+          <div class="kpi-label">进行中</div>
+          <div class="kpi-value tabular" id="kpi-active">0</div>
+          <div class="kpi-hint" id="kpi-active-hint">当前主线任务</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">整体平均进度</div>
+          <div class="kpi-row">
+            <div class="kpi-value tabular" id="kpi-avg-progress">0%</div>
+            <span class="kpi-sub tabular" id="kpi-steps-ratio">0/0 步</span>
+          </div>
+          <div class="progress-track progress-track-sm" aria-hidden="true">
+            <div class="progress-fill" id="kpi-progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">卡点 / 停滞提醒</div>
+          <div class="kpi-value tabular" id="kpi-attention">0</div>
+          <div class="kpi-hint" id="kpi-attention-hint">卡住或 ≥3 天未推进</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">已完成</div>
+          <div class="kpi-value tabular" id="kpi-done">0</div>
+          <div class="kpi-hint" id="kpi-total-hint">共 0 个任务</div>
+        </div>
+      </section>
+
+      <!-- AI Resume Briefing Panel -->
+      <section class="briefing-card" aria-labelledby="briefing-title">
+        <div class="briefing-header">
+          <div class="briefing-title-group">
+            <span class="briefing-badge">断点续做简报</span>
+            <h2 id="briefing-title" class="briefing-headline">忘记上次停在哪？让 AI 帮你一眼接上上下文</h2>
+          </div>
+          <div class="briefing-actions">
+            <span id="briefing-time" class="briefing-time tabular"></span>
+            <button type="button" id="btn-generate-briefing" class="btn btn-secondary btn-sm">
+              生成 / 刷新简报
+            </button>
+            <button type="button" id="btn-toggle-briefing" class="btn btn-ghost btn-sm" aria-expanded="true" aria-controls="briefing-body">
+              收起
+            </button>
+          </div>
+        </div>
+        <div id="briefing-body" class="briefing-body">
+          <div id="briefing-content" class="briefing-empty">
+            还没有生成续做简报。点击右上角「生成 / 刷新简报」，AI 会结合进度、停滞天数与卡点给出今日最值得先动手的 1–3 个微动作。
+          </div>
+        </div>
+      </section>
+
+      <!-- Filter & Search Bar -->
+      <section class="toolbar" aria-label="筛选与操作">
+        <div class="toolbar-top">
+          <div class="status-tabs" role="tablist" aria-label="按状态筛选">
+            <button type="button" class="tab-btn is-active" data-status="all" role="tab" aria-selected="true">全部 <span class="tab-count tabular" data-count="all">0</span></button>
+            <button type="button" class="tab-btn" data-status="active" role="tab" aria-selected="false">进行中 <span class="tab-count tabular" data-count="active">0</span></button>
+            <button type="button" class="tab-btn" data-status="blocked" role="tab" aria-selected="false">卡住了 <span class="tab-count tabular" data-count="blocked">0</span></button>
+            <button type="button" class="tab-btn" data-status="paused" role="tab" aria-selected="false">已暂停 <span class="tab-count tabular" data-count="paused">0</span></button>
+            <button type="button" class="tab-btn" data-status="done" role="tab" aria-selected="false">已完成 <span class="tab-count tabular" data-count="done">0</span></button>
+          </div>
+
+          <div class="toolbar-right">
+            <label class="search-box">
+              <span class="visually-hidden">搜索任务</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.3-4.3"></path>
+              </svg>
+              <input type="search" id="search-input" placeholder="搜索任务、断点或步骤 (⌘K / /)" autocomplete="off">
+            </label>
+            <button type="button" id="btn-new-manual" class="btn btn-secondary">
+              + 手动新建
+            </button>
+          </div>
+        </div>
+
+        <div id="category-pills" class="category-pills" aria-label="按分类筛选"></div>
+      </section>
+
+      <!-- Task List -->
+      <section id="task-list" class="task-list" aria-label="任务列表"></section>
+    </main>
+  </div>
+
+  <!-- Dialog 1: Create / Edit Task -->
+  <dialog id="dialog-task" closedby="any" aria-labelledby="dialog-task-title" class="modal modal-lg">
+    <div class="modal-header">
+      <h1 id="dialog-task-title" class="modal-title">编辑任务</h1>
+      <button type="button" class="btn-close" data-close-dialog="dialog-task" aria-label="关闭窗口">✕</button>
+    </div>
+    <form id="form-task" class="modal-body">
+      <input type="hidden" id="task-id">
+      <div class="form-grid">
+        <div class="form-field form-span-2">
+          <label for="task-title">任务标题 <span class="req">*</span></label>
+          <input type="text" id="task-title" required placeholder="例如：完成个人网站重构上线" autofocus>
+        </div>
+        <div class="form-field">
+          <label for="task-category">分类标签</label>
+          <input type="text" id="task-category" placeholder="如：工作 / 个人项目 / 学习">
+        </div>
+        <div class="form-grid-inline">
+          <div class="form-field">
+            <label for="task-priority">优先级</label>
+            <select id="task-priority">
+              <option value="high">高优先级</option>
+              <option value="medium" selected>中优先级</option>
+              <option value="low">低优先级</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="task-status">当前状态</label>
+            <select id="task-status">
+              <option value="active">进行中</option>
+              <option value="blocked">卡住了</option>
+              <option value="paused">已暂停</option>
+              <option value="done">已完成</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="checkpoint-editor">
+        <div class="form-field">
+          <label for="task-checkpoint">上次停在哪（断点上下文）</label>
+          <textarea id="task-checkpoint" rows="2" placeholder="记一句大白话：做到哪一步、文件在哪、刚验证完什么"></textarea>
+        </div>
+        <div class="form-field">
+          <label for="task-next-action">下一步最小动作</label>
+          <input type="text" id="task-next-action" placeholder="下次回来 15 分钟内最先动手的动作">
+        </div>
+        <div class="form-field">
+          <label for="task-blocker">卡点说明（如有阻塞可填写）</label>
+          <input type="text" id="task-blocker" placeholder="例如：等接口文档 / 缺少测试账号">
+        </div>
+      </div>
+
+      <div class="progress-mode-box">
+        <div class="progress-mode-head">
+          <span>进度计算方式</span>
+          <div class="radio-group">
+            <label class="radio-label">
+              <input type="radio" name="progressMode" value="auto" checked>
+              <span>按子步骤自动计算</span>
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="progressMode" value="manual">
+              <span>手动拖动百分比</span>
+            </label>
+          </div>
+        </div>
+        <div id="manual-progress-row" class="manual-progress-row" hidden>
+          <label for="task-manual-progress">手动进度：<strong id="manual-progress-val" class="tabular">0%</strong></label>
+          <input type="range" id="task-manual-progress" min="0" max="100" value="0">
+        </div>
+      </div>
+
+      <div class="steps-editor-box">
+        <div class="steps-editor-head">
+          <span>子步骤清单</span>
+          <span class="hint-text">勾选即实时算进进度条</span>
+        </div>
+        <div id="task-steps-editor" class="steps-editor-list"></div>
+        <div class="step-add-row">
+          <input type="text" id="new-step-input" placeholder="输入新增步骤，按回车或点添加">
+          <button type="button" id="btn-add-step" class="btn btn-secondary btn-sm">添加步骤</button>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="task-append-log">顺手记一条进度日志（可选）</label>
+        <input type="text" id="task-append-log" placeholder="例如：调通了登录接口，明天继续写导出功能">
+      </div>
+
+      <div id="task-logs-section" class="logs-section" hidden>
+        <div class="logs-title">历史推进记录</div>
+        <ul id="task-logs-list" class="logs-list"></ul>
+      </div>
+
+      <div class="modal-footer modal-footer-between">
+        <button type="button" id="btn-delete-task" class="btn btn-danger-ghost" hidden>删除任务</button>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-ghost" data-close-dialog="dialog-task">取消</button>
+          <button type="submit" class="btn btn-primary">保存并同步</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog 2: AI Breakdown -->
+  <dialog id="dialog-ai-breakdown" closedby="any" aria-labelledby="dialog-breakdown-title" class="modal modal-lg">
+    <div class="modal-header">
+      <h1 id="dialog-breakdown-title" class="modal-title">AI 一句话拆解任务</h1>
+      <button type="button" class="btn-close" data-close-dialog="dialog-ai-breakdown" aria-label="关闭窗口">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-field">
+        <label for="breakdown-goal">你想推进什么事？<span class="req">*</span></label>
+        <textarea id="breakdown-goal" rows="3" autofocus placeholder="例如：我想把之前写的一堆碎片笔记整理成一个个人知识库网页，顺便支持关键词搜索"></textarea>
+      </div>
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="breakdown-context">已经做到哪了 / 补充背景（可选）</label>
+          <input type="text" id="breakdown-context" placeholder="例如：已经把 markdown 文件放进目录里了">
+        </div>
+        <div class="form-field">
+          <label for="breakdown-category">分类标签（可选）</label>
+          <input type="text" id="breakdown-category" placeholder="不填则由 AI 自动归类">
+        </div>
+      </div>
+      <div class="inline-action-row">
+        <button type="button" id="btn-run-breakdown" class="btn btn-primary">✦ 生成拆解方案</button>
+        <span id="breakdown-status" class="hint-text"></span>
+      </div>
+
+      <div id="breakdown-preview" class="ai-preview-box" hidden>
+        <div class="ai-preview-head">
+          <span>预览并微调（确认后才会同步到云端）</span>
+        </div>
+        <div class="form-grid">
+          <div class="form-field form-span-2">
+            <label for="bp-title">任务标题</label>
+            <input type="text" id="bp-title">
+          </div>
+          <div class="form-field">
+            <label for="bp-category">分类</label>
+            <input type="text" id="bp-category">
+          </div>
+          <div class="form-field">
+            <label for="bp-priority">优先级</label>
+            <select id="bp-priority">
+              <option value="high">高优先级</option>
+              <option value="medium">中优先级</option>
+              <option value="low">低优先级</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="bp-checkpoint">当前断点（做到哪了）</label>
+          <input type="text" id="bp-checkpoint">
+        </div>
+        <div class="form-field">
+          <label for="bp-next">下一步最小动作</label>
+          <input type="text" id="bp-next">
+        </div>
+        <div class="form-field">
+          <label>生成的子步骤</label>
+          <div id="bp-steps-list" class="steps-editor-list"></div>
+          <div class="step-add-row">
+            <input type="text" id="bp-new-step" placeholder="补充一条步骤">
+            <button type="button" id="bp-add-step" class="btn btn-secondary btn-sm">添加</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" data-close-dialog="dialog-ai-breakdown">取消</button>
+      <button type="button" id="btn-save-breakdown" class="btn btn-primary" disabled>保存到中控台</button>
+    </div>
+  </dialog>
+
+  <!-- Dialog 3: AI Casual Progress Update -->
+  <dialog id="dialog-ai-update" closedby="any" aria-labelledby="dialog-update-title" class="modal modal-lg">
+    <div class="modal-header">
+      <h1 id="dialog-update-title" class="modal-title">碎碎念自动更新进度</h1>
+      <button type="button" class="btn-close" data-close-dialog="dialog-ai-update" aria-label="关闭窗口">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-field">
+        <label for="update-target-task">指定更新对象（可选，默认自动匹配）</label>
+        <select id="update-target-task">
+          <option value="">自动识别匹配的任务</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="update-note">随手写一段刚刚做了什么、卡在哪、下次要干嘛 <span class="req">*</span></label>
+        <textarea id="update-note" rows="4" autofocus placeholder="例如：今天把 Bonjour 介绍词定下来了，也填进了手机里，还差最后核对链接。"></textarea>
+      </div>
+      <div class="inline-action-row">
+        <button type="button" id="btn-run-update" class="btn btn-primary">✦ 解析进度变更</button>
+        <span id="update-status" class="hint-text"></span>
+      </div>
+
+      <div id="update-preview" class="ai-preview-box" hidden>
+        <div class="ai-preview-head">
+          <span id="update-summary-text">变更预览</span>
+        </div>
+        <div id="update-changes-list" class="diff-list"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" data-close-dialog="dialog-ai-update">取消</button>
+      <button type="button" id="btn-apply-update" class="btn btn-primary" disabled>确认应用并同步</button>
+    </div>
+  </dialog>
+
+  <!-- Dialog 4: Settings, Multi-Device Sync & Backup -->
+  <dialog id="dialog-settings" closedby="any" aria-labelledby="dialog-settings-title" class="modal">
+    <div class="modal-header">
+      <h1 id="dialog-settings-title" class="modal-title">云端设置与多设备同步</h1>
+      <button type="button" class="btn-close" data-close-dialog="dialog-settings" aria-label="关闭窗口">✕</button>
+    </div>
+    <form id="form-settings" class="modal-body">
+      <div class="settings-section">
+        <h2 class="settings-subtitle">OpenAI 兼容接口（随加密库多端同步）</h2>
+        <div class="preset-row">
+          <span class="hint-text">快速填充：</span>
+          <button type="button" class="chip-btn" data-preset="openainext">浦客松 / OpenAI-Next</button>
+          <button type="button" class="chip-btn" data-preset="openai">OpenAI 官方</button>
+          <button type="button" class="chip-btn" data-preset="deepseek">DeepSeek</button>
+          <button type="button" class="chip-btn" data-preset="openrouter">OpenRouter</button>
+        </div>
+
+        <div class="form-field">
+          <label for="cfg-base-url">Base URL</label>
+          <input type="url" id="cfg-base-url" required placeholder="https://api.openai-next.com/v1" autofocus>
+        </div>
+
+        <div class="form-field">
+          <label for="cfg-api-key">API Key <span id="cfg-key-badge" class="hint-badge"></span></label>
+          <div class="input-with-btn">
+            <input type="password" id="cfg-api-key" placeholder="sk-...（留空则保持已加密保存的 Key 不变）" autocomplete="off">
+            <button type="button" id="btn-toggle-key-vis" class="btn btn-ghost btn-sm">显示</button>
+          </div>
+          <span class="hint-text">你的 API Key 会经由 AES-256-GCM 端到端加密后再存入云端，服务器无法读取明文。</span>
+        </div>
+
+        <div class="form-field">
+          <label for="cfg-model">模型名称 (Model)</label>
+          <input type="text" id="cfg-model" list="model-suggestions" required placeholder="gpt-4.1-mini">
+          <datalist id="model-suggestions">
+            <option value="gpt-4.1-mini"></option>
+            <option value="gpt-4.1"></option>
+            <option value="gpt-4o-mini"></option>
+            <option value="gpt-5-mini"></option>
+            <option value="gpt-6.2-sol"></option>
+            <option value="gpt-6.2-astra"></option>
+            <option value="deepseek-chat"></option>
+            <option value="openai/gpt-4.1-mini"></option>
+          </datalist>
+        </div>
+
+        <div class="inline-action-row">
+          <button type="button" id="btn-test-api" class="btn btn-secondary">测试连接</button>
+          <button type="submit" class="btn btn-primary">保存并同步到云端</button>
+          <span id="cfg-test-result" class="hint-text"></span>
+        </div>
+      </div>
+
+      <hr class="divider">
+
+      <div class="settings-section">
+        <h2 class="settings-subtitle">多设备接入与安全</h2>
+        <p class="hint-text" id="sync-meta-info">端到端加密同步中</p>
+        <div class="inline-action-row">
+          <button type="button" id="btn-copy-unlock-link" class="btn btn-secondary">复制专属解锁链接（给手机 / 其他电脑）</button>
+          <button type="button" id="btn-lock-device" class="btn btn-danger-ghost">锁定并清除本机密钥</button>
+        </div>
+        <span class="hint-text">在 iPhone Safari 打开专属链接解锁后，点底部分享按钮 →「添加到主屏幕」，即可像 App 一样免密同步使用。请勿将专属链接发给他人。</span>
+      </div>
+
+      <hr class="divider">
+
+      <div class="settings-section">
+        <h2 class="settings-subtitle">外观主题</h2>
+        <div class="theme-tri-group" role="radiogroup" aria-label="外观主题选择">
+          <label class="tri-opt">
+            <input type="radio" name="themeMode" value="system">
+            <span id="theme-system-label">跟随系统</span>
+          </label>
+          <label class="tri-opt">
+            <input type="radio" name="themeMode" value="light">
+            <span>浅色</span>
+          </label>
+          <label class="tri-opt">
+            <input type="radio" name="themeMode" value="dark">
+            <span>深色</span>
+          </label>
+        </div>
+      </div>
+
+      <hr class="divider">
+
+      <div class="settings-section">
+        <h2 class="settings-subtitle">数据备份与恢复</h2>
+        <div class="inline-action-row">
+          <button type="button" id="btn-export-json" class="btn btn-secondary">导出 JSON 备份</button>
+          <label class="btn btn-secondary file-btn">
+            导入 JSON 恢复
+            <input type="file" id="import-json-input" accept=".json,application/json" hidden>
+          </label>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog 5: Destructive Confirm -->
+  <dialog id="dialog-confirm" closedby="any" aria-labelledby="confirm-title" class="modal modal-sm">
+    <div class="modal-header">
+      <h1 id="confirm-title" class="modal-title">确认操作？</h1>
+      <button type="button" class="btn-close" data-close-dialog="dialog-confirm" aria-label="关闭窗口">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="confirm-message" class="confirm-text">此操作将同步到云端并覆盖原状态，无法撤销。</p>
+    </div>
+    <form method="dialog" class="modal-footer">
+      <button type="submit" value="cancel" class="btn btn-secondary" autofocus>取消</button>
+      <button type="submit" value="confirm" class="btn btn-danger">确认执行</button>
+    </form>
+  </dialog>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

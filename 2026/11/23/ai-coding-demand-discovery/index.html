@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <meta name="keywords" content="Hexo Theme Keep">
-    <meta name="description" content="从 Komi Store 到「死了么」：当 AI 让软件越来越容易被写出来，独立开发者更稀缺的可能是需求发现、验证、传播与商业化能力。">
+    <meta name="description" content="yluna 的个人空间：记录 AI 与自动化实践、访谈思考、读书和生活兴趣。">
     <meta name="author" content="yluna">
     
     <title>
@@ -268,9 +268,6 @@
                                         </li>
                                     
                                         
-
-                                    
-                                        
                                         <li class="sub-menu-item border-box ">
                                             <a class="menu-text-color border-box flex-start" href="/links/">
                                                 
@@ -504,9 +501,6 @@
                                 </li>
                             
                                 
-
-                            
-                                
                                 <li class="sub-menu-item border-box">
                                     <a class="drawer-menu-text-color border-box flex-start" href="/links/">
                                         
@@ -607,16 +601,31 @@
         
 
         
+            <span class="post-tag meta-info-item border-box">
+                <ul class="post-tag-ul">
+                    
+                            <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/AI%E5%AE%9E%E8%B7%B5/">AI实践</a></li>
+                        
+                    
+                            <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E7%8B%AC%E7%AB%8B%E5%BC%80%E5%8F%91/">独立开发</a></li>
+                        
+                    
+                            <li class="tag-item"><span class="tag-separator"><i class="icon fas fa-hashtag"></i></span><a href="/tags/%E9%9C%80%E6%B1%82%E5%8F%91%E7%8E%B0/">需求发现</a></li>
+                        
+                    
+                </ul>
+            </span>
+        
 
         
         
             <span class="meta-info-item post-wordcount">
-                <i class="icon fas fa-file-word"></i>&nbsp;<span>4114 Words</span>
+                <i class="icon fas fa-file-word"></i>&nbsp;<span>2.6k Words</span>
             </span>
         
         
             <span class="meta-info-item post-min2read">
-                <i class="icon fas fa-clock"></i>&nbsp;<span>7 Mins</span>
+                <i class="icon fas fa-clock"></i>&nbsp;<span>8 Mins</span>
             </span>
         
         
@@ -635,17 +644,20 @@
                 
 
                 <div class="post-content keep-markdown-body ">
-<p>最近了解了两个项目，我的第一反应竟然出奇地一致：</p>
+                    
+
+                    
+                    <p>最近了解了两个项目，我的第一反应竟然出奇地一致：</p>
 <p><strong>这东西好像没什么技术难度，我用 Codex 也能写出来吧？</strong></p>
 <p>一个是开源应用商店 Komi Store，另一个是曾经爆火的「死了么」App。</p>
 <p>但仔细研究之后，我发现，比起它们实现了什么功能，更值得思考的是：为什么这么简单的东西，偏偏能被别人做成热门产品？</p>
 <h2 id="_E4_B8_80_E3_80_81_E4_B8_A4_E4_B8_87_20Star_20_E7_9A_84_E9_A1_B9_E7_9B_AE_EF_BC_8C_E5_8F_AF_E8_83_BD_E5_8F_AA_E6_98_AF_E7_BB_99_20GitHub_20_E5_A5_97_E4_BA_86_E4_B8_AA_E7_95_8C_E9_9D_A2_EF_BC_9F"><a class="headerlink" title="一、两万 Star 的项目，可能只是给 GitHub 套了个界面？" href="#_E4_B8_80_E3_80_81_E4_B8_A4_E4_B8_87_20Star_20_E7_9A_84_E9_A1_B9_E7_9B_AE_EF_BC_8C_E5_8F_AF_E8_83_BD_E5_8F_AA_E6_98_AF_E7_BB_99_20GitHub_20_E5_A5_97_E4_BA_86_E4_B8_AA_E7_95_8C_E9_9D_A2_EF_BC_9F"></a>一、两万 Star 的项目，可能只是给 GitHub 套了个界面？</h2>
-<p><a href="https://github.com/komi-store/komi-store" target="_blank" rel="noopener noreferrer">Komi Store</a> 是一个开源应用商店。它把 GitHub、Codeberg 等平台上开发者已经发布的软件集中起来，帮助用户搜索、下载、安装和管理应用。</p>
+<p><a class="link"   href="https://github.com/komi-store/komi-store"  target="_blank" rel="noopener noreferrer">Komi Store<i class="fas fa-external-link-alt"></i></a> 是一个开源应用商店。它把 GitHub、Codeberg 等平台上开发者已经发布的软件集中起来，帮助用户搜索、下载、安装和管理应用。</p>
 <p>截至 2026 年 11 月 23 日，它的 GitHub Star 数量已经达到约 2.2 万。</p>
 <p>刚开始看到它时，我甚至有些困惑。</p>
 <p>因为这个想法实在太容易理解了：GitHub 已经有项目搜索和 Releases，为什么不能再开发一个图形化界面，把这些功能包装成应用商店？</p>
 <p><strong>这不就是一个 API 集成项目吗？</strong></p>
-<p>更何况，类似的想法并不新鲜。早在 Komi Store 之前，<a href="https://github.com/ImranR98/Obtainium" target="_blank" rel="noopener noreferrer">Obtainium</a> 就已经能帮助 Android 用户从 GitHub 等来源下载和更新应用。</p>
+<p>更何况，类似的想法并不新鲜。早在 Komi Store 之前，<a class="link"   href="https://github.com/ImranR98/Obtainium"  target="_blank" rel="noopener noreferrer">Obtainium<i class="fas fa-external-link-alt"></i></a> 就已经能帮助 Android 用户从 GitHub 等来源下载和更新应用。</p>
 <p>如今借助 Codex，开发这样的产品，至少在核心功能层面，门槛比以前低了很多。</p>
 <p>但随之而来的，是另一个问题。</p>
 <p><strong>Komi Store 的目标是帮助不懂 GitHub 的普通用户，可是愿意给它点 Star 的人，不恰恰是已经会使用 GitHub 的人吗？</strong></p>
@@ -662,11 +674,11 @@
 <p>它最初的功能简单得令人惊讶：用户每天打开 App 签到。如果连续两天没有签到，系统就向预设的紧急联系人发送邮件。</p>
 <p>没有复杂的算法，没有庞大的功能体系，也没有什么看得见的技术突破。</p>
 <p>2026 年 1 月，这款 App 却迅速走红，一度登上苹果中国区付费应用榜榜首。</p>
-<p>更有意思的是，据<a href="https://www.stcn.com/article/detail/3591658.html" target="_blank" rel="noopener noreferrer">第一财经报道</a>，有开发者借助 Gemini，仅用约六个小时就制作出了功能类似的「活着么」。</p>
+<p>更有意思的是，据<a class="link"   href="https://www.stcn.com/article/detail/3591658.html"  target="_blank" rel="noopener noreferrer">第一财经报道<i class="fas fa-external-link-alt"></i></a>，有开发者借助 Gemini，仅用约六个小时就制作出了功能类似的「活着么」。</p>
 <p><strong>但如果实现如此容易，为什么最先爆火的偏偏是「死了么」？</strong></p>
 <p>一开始，我认为它最大的价值在于发现了一个难以察觉的需求。</p>
 <p>后来查阅资料发现，事情更加有趣。</p>
-<p>早在 2024 年 12 月，就已经有网友提出过独居者每天签到、避免发生意外却无人知晓的 App 创意。<a href="https://news.youth.cn/gn/202601/t20260120_16470844.htm" target="_blank" rel="noopener noreferrer">《中国青年报》</a>对此有过报道。</p>
+<p>早在 2024 年 12 月，就已经有网友提出过独居者每天签到、避免发生意外却无人知晓的 App 创意。<a class="link"   href="https://news.youth.cn/gn/202601/t20260120_16470844.htm"  target="_blank" rel="noopener noreferrer">《中国青年报》<i class="fas fa-external-link-alt"></i></a>对此有过报道。</p>
 <p>也就是说，这个想法不是第一次出现，功能也不是第一次被实现。</p>
 <p>那么它究竟做对了什么？</p>
 <p>首先，它把一个模糊的生活焦虑，变成了可以理解的具体功能。</p>
@@ -680,7 +692,7 @@
 <p>每天签到能否坚持？忘记签到会不会造成误报？紧急联系人能否及时响应？这些问题都不是靠爆火就能自动解决的。</p>
 <p>而它后来的发展恰好提供了另一种观察视角。</p>
 <p>2026 年 1 月，这款产品曾宣布启用 Demumu 品牌；到了同年 5 月，它又更名为「在么在么」，逐步从年轻人的独居签到工具转向老年安全监护。</p>
-<p>根据<a href="https://www.thepaper.cn/newsDetail_forward_34317636" target="_blank" rel="noopener noreferrer">2026 年 10 月的报道</a>，团队开始探索面向社区与政府的安全监护服务，并公布了每年 99 元和 199 元的方案。但当时有关付费功能仍处于推广阶段，不能把报价直接当成已经实现的收入。</p>
+<p>根据<a class="link"   href="https://www.thepaper.cn/newsDetail_forward_34317636"  target="_blank" rel="noopener noreferrer">2026 年 10 月的报道<i class="fas fa-external-link-alt"></i></a>，团队开始探索面向社区与政府的安全监护服务，并公布了每年 99 元和 199 元的方案。但当时有关付费功能仍处于推广阶段，不能把报价直接当成已经实现的收入。</p>
 <p>最初吸引关注的是年轻人的独居焦虑，后来探索的场景却是老年安全监护。</p>
 <p><strong>产品找到的第一个需求，未必就是最终能支撑商业化的需求。</strong></p>
 <h2 id="_E4_B8_89_E3_80_81AI_20_E6_AD_A3_E5_9C_A8_E9_99_8D_E4_BD_8E_E5_BC_80_E5_8F_91_E9_97_A8_E6_A7_9B_EF_BC_8C_E4_BD_86_E6_B2_A1_E6_9C_89_E6_B6_88_E9_99_A4_E4_BA_A7_E5_93_81_E9_97_A8_E6_A7_9B"><a class="headerlink" title="三、AI 正在降低开发门槛，但没有消除产品门槛" href="#_E4_B8_89_E3_80_81AI_20_E6_AD_A3_E5_9C_A8_E9_99_8D_E4_BD_8E_E5_BC_80_E5_8F_91_E9_97_A8_E6_A7_9B_EF_BC_8C_E4_BD_86_E6_B2_A1_E6_9C_89_E6_B6_88_E9_99_A4_E4_BA_A7_E5_93_81_E9_97_A8_E6_A7_9B"></a>三、AI 正在降低开发门槛，但没有消除产品门槛</h2>
@@ -722,9 +734,8 @@
 <p>现在，至少我们可以先把它做出来，再看看世界是否真的需要它。</p>
 <p><strong>AI 正在让编程变得更容易，但理解人的需求，依然是一件困难的事。</strong></p>
 <h2 id="_E5_8F_82_E8_80_83_E8_B5_84_E6_96_99"><a class="headerlink" title="参考资料" href="#_E5_8F_82_E8_80_83_E8_B5_84_E6_96_99"></a>参考资料</h2>
-<ul><li><a href="https://github.com/komi-store/komi-store" target="_blank" rel="noopener noreferrer">Komi Store · GitHub</a></li><li><a href="https://github.com/ImranR98/Obtainium" target="_blank" rel="noopener noreferrer">Obtainium · GitHub</a></li><li><a href="https://news.inewsweek.cn/finance/2026-01-13/28529.shtml" target="_blank" rel="noopener noreferrer">中国新闻周刊：「死了么」，能活多久？</a></li><li><a href="https://news.youth.cn/gn/202601/t20260120_16470844.htm" target="_blank" rel="noopener noreferrer">中国青年报：「死了么」App 的爆火与争议</a></li><li><a href="https://www.stcn.com/article/detail/3591658.html" target="_blank" rel="noopener noreferrer">第一财经：有开发者用 AI 6 小时做出「活着么」</a></li><li><a href="https://www.thepaper.cn/newsDetail_forward_34317636" target="_blank" rel="noopener noreferrer">澎湃新闻：在么在么收费方案及政府采购探索</a></li></ul>
+<ul><li><a class="link"   href="https://github.com/komi-store/komi-store"  target="_blank" rel="noopener noreferrer">Komi Store · GitHub<i class="fas fa-external-link-alt"></i></a></li><li><a class="link"   href="https://github.com/ImranR98/Obtainium"  target="_blank" rel="noopener noreferrer">Obtainium · GitHub<i class="fas fa-external-link-alt"></i></a></li><li><a class="link"   href="https://news.inewsweek.cn/finance/2026-01-13/28529.shtml"  target="_blank" rel="noopener noreferrer">中国新闻周刊：「死了么」，能活多久？<i class="fas fa-external-link-alt"></i></a></li><li><a class="link"   href="https://news.youth.cn/gn/202601/t20260120_16470844.htm"  target="_blank" rel="noopener noreferrer">中国青年报：「死了么」App 的爆火与争议<i class="fas fa-external-link-alt"></i></a></li><li><a class="link"   href="https://www.stcn.com/article/detail/3591658.html"  target="_blank" rel="noopener noreferrer">第一财经：有开发者用 AI 6 小时做出「活着么」<i class="fas fa-external-link-alt"></i></a></li><li><a class="link"   href="https://www.thepaper.cn/newsDetail_forward_34317636"  target="_blank" rel="noopener noreferrer">澎湃新闻：在么在么收费方案及政府采购探索<i class="fas fa-external-link-alt"></i></a></li></ul>
 <p>注：文中部分产品规模与商业化进展来自公开报道和团队披露，不代表经过独立审计的经营数据。</p>
-
 
                 </div>
 
@@ -787,6 +798,22 @@
                 <div class="post-bottom-tags-and-share border-box">
                     <div>
                         
+                            <ul class="post-tags-box border-box">
+                                
+                                    <li class="tag-item border-box">
+                                        <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/AI%E5%AE%9E%E8%B7%B5/">AI实践</a>
+                                    </li>
+                                
+                                    <li class="tag-item border-box">
+                                        <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E7%8B%AC%E7%AB%8B%E5%BC%80%E5%8F%91/">独立开发</a>
+                                    </li>
+                                
+                                    <li class="tag-item border-box">
+                                        <i class="icon fas fa-hashtag"></i>&nbsp;<a href="/tags/%E9%9C%80%E6%B1%82%E5%8F%91%E7%8E%B0/">需求发现</a>
+                                    </li>
+                                
+                            </ul>
+                        
                     </div>
                     <div>
                         
@@ -836,10 +863,10 @@
                                 <a class="next"
                                    rel="next"
                                    href="/2026/11/23/n1-open-day/"
-                                   title="[立业-018] 去 N1 School，看投资怎么往前走了一步"
+                                   title="[立业-017] 去 N1 School，看投资怎么往前走了一步"
                                 >
                                     <span class="title flex-center">
-                                        <span class="post-nav-title-item text-ellipsis">[立业-018] 去 N1 School，看投资怎么往前走了一步</span>
+                                        <span class="post-nav-title-item text-ellipsis">[立业-017] 去 N1 School，看投资怎么往前走了一步</span>
                                         <span class="post-nav-item">Next posts</span>
                                     </span>
                                     <span class="right arrow-icon flex-center">
@@ -968,7 +995,7 @@
             <div class="pc-post-toc left-toc">
                 <div class="post-toc-wrap border-box">
     <div class="post-toc border-box">
-        
+        <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#_E4_B8_80_E3_80_81_E4_B8_A4_E4_B8_87_20Star_20_E7_9A_84_E9_A1_B9_E7_9B_AE_EF_BC_8C_E5_8F_AF_E8_83_BD_E5_8F_AA_E6_98_AF_E7_BB_99_20GitHub_20_E5_A5_97_E4_BA_86_E4_B8_AA_E7_95_8C_E9_9D_A2_EF_BC_9F"><span class="nav-text">一、两万 Star 的项目，可能只是给 GitHub 套了个界面？</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#_E4_BA_8C_E3_80_81_E3_80_8C_E6_AD_BB_E4_BA_86_E4_B9_88_E3_80_8D_EF_BC_9A_E4_B8_80_E4_B8_AA_E5_AE_B9_E6_98_93_E5_A4_8D_E5_88_B6_EF_BC_8C_E5_8D_B4_E4_B8_8D_E5_AE_B9_E6_98_93_E5_81_9A_E6_88_90_E7_9A_84_E4_BA_A7_E5_93_81"><span class="nav-text">二、「死了么」：一个容易复制，却不容易做成的产品</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#_E4_B8_89_E3_80_81AI_20_E6_AD_A3_E5_9C_A8_E9_99_8D_E4_BD_8E_E5_BC_80_E5_8F_91_E9_97_A8_E6_A7_9B_EF_BC_8C_E4_BD_86_E6_B2_A1_E6_9C_89_E6_B6_88_E9_99_A4_E4_BA_A7_E5_93_81_E9_97_A8_E6_A7_9B"><span class="nav-text">三、AI 正在降低开发门槛，但没有消除产品门槛</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#_E5_9B_9B_E3_80_81_E9_82_A3_E4_B9_88_EF_BC_8C_E7_8B_AC_E7_AB_8B_E5_BC_80_E5_8F_91_E8_80_85_E5_BA_94_E8_AF_A5_E6_80_8E_E4_B9_88_E5_81_9A_EF_BC_9F"><span class="nav-text">四、那么，独立开发者应该怎么做？</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#_E4_BA_94_E3_80_81_E6_9C_80_E5_90_8E_EF_BC_9A_E6_83_B3_E6_B3_95_E5_AE_B9_E6_98_93_EF_BC_8C_E4_BB_A3_E7_A0_81_E4_B9_9F_E8_B6_8A_E6_9D_A5_E8_B6_8A_E5_AE_B9_E6_98_93_EF_BC_8C_E9_82_A3_E4_BB_80_E4_B9_88_E6_9C_80_E9_9A_BE_EF_BC_9F"><span class="nav-text">五、最后：想法容易，代码也越来越容易，那什么最难？</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#_E5_8F_82_E8_80_83_E8_B5_84_E6_96_99"><span class="nav-text">参考资料</span></a></li></ol>
     </div>
 </div>
 
@@ -1156,7 +1183,7 @@
             <div class="tablet-post-toc">
                 <div class="post-toc-wrap border-box">
     <div class="post-toc border-box">
-        
+        <ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#_E4_B8_80_E3_80_81_E4_B8_A4_E4_B8_87_20Star_20_E7_9A_84_E9_A1_B9_E7_9B_AE_EF_BC_8C_E5_8F_AF_E8_83_BD_E5_8F_AA_E6_98_AF_E7_BB_99_20GitHub_20_E5_A5_97_E4_BA_86_E4_B8_AA_E7_95_8C_E9_9D_A2_EF_BC_9F"><span class="nav-text">一、两万 Star 的项目，可能只是给 GitHub 套了个界面？</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#_E4_BA_8C_E3_80_81_E3_80_8C_E6_AD_BB_E4_BA_86_E4_B9_88_E3_80_8D_EF_BC_9A_E4_B8_80_E4_B8_AA_E5_AE_B9_E6_98_93_E5_A4_8D_E5_88_B6_EF_BC_8C_E5_8D_B4_E4_B8_8D_E5_AE_B9_E6_98_93_E5_81_9A_E6_88_90_E7_9A_84_E4_BA_A7_E5_93_81"><span class="nav-text">二、「死了么」：一个容易复制，却不容易做成的产品</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#_E4_B8_89_E3_80_81AI_20_E6_AD_A3_E5_9C_A8_E9_99_8D_E4_BD_8E_E5_BC_80_E5_8F_91_E9_97_A8_E6_A7_9B_EF_BC_8C_E4_BD_86_E6_B2_A1_E6_9C_89_E6_B6_88_E9_99_A4_E4_BA_A7_E5_93_81_E9_97_A8_E6_A7_9B"><span class="nav-text">三、AI 正在降低开发门槛，但没有消除产品门槛</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#_E5_9B_9B_E3_80_81_E9_82_A3_E4_B9_88_EF_BC_8C_E7_8B_AC_E7_AB_8B_E5_BC_80_E5_8F_91_E8_80_85_E5_BA_94_E8_AF_A5_E6_80_8E_E4_B9_88_E5_81_9A_EF_BC_9F"><span class="nav-text">四、那么，独立开发者应该怎么做？</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#_E4_BA_94_E3_80_81_E6_9C_80_E5_90_8E_EF_BC_9A_E6_83_B3_E6_B3_95_E5_AE_B9_E6_98_93_EF_BC_8C_E4_BB_A3_E7_A0_81_E4_B9_9F_E8_B6_8A_E6_9D_A5_E8_B6_8A_E5_AE_B9_E6_98_93_EF_BC_8C_E9_82_A3_E4_BB_80_E4_B9_88_E6_9C_80_E9_9A_BE_EF_BC_9F"><span class="nav-text">五、最后：想法容易，代码也越来越容易，那什么最难？</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#_E5_8F_82_E8_80_83_E8_B5_84_E6_96_99"><span class="nav-text">参考资料</span></a></li></ol>
     </div>
 </div>
 
@@ -1333,7 +1360,7 @@
             allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
 </div>
 
-    <meta name="post-section" content="立业">
+    <meta name="post-section" content="格物">
 
 
 <script>

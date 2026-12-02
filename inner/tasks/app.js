@@ -1,0 +1,2197 @@
+// Task Hub · Cloud-Synced End-to-End Encrypted Client
+
+const FIREBASE_ORIGIN = 'https://yluna-meet-20261124-default-rtdb.asia-southeast1.firebasedatabase.app';
+const VAULT_STORAGE_KEY = 'task_hub_vault_key_v1';
+const DEFAULT_BASE_URL = 'https://api.openai-next.com/v1';
+const DEFAULT_MODEL = 'gpt-4.1-mini';
+
+const VALID_STATUSES = new Set(['active', 'blocked', 'paused', 'done', 'archived']);
+const VALID_PRIORITIES = new Set(['high', 'medium', 'low']);
+
+const STATUS_LABELS = {
+  active: '进行中',
+  blocked: '卡住了',
+  paused: '已暂停',
+  done: '已完成',
+  archived: '已归档',
+};
+
+const PRIORITY_LABELS = {
+  high: '高优',
+  medium: '中优',
+  low: '低优',
+};
+
+const API_PRESETS = {
+  openainext: { baseUrl: 'https://api.openai-next.com/v1', model: 'gpt-4.1-mini' },
+  openai: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-4.1-mini' },
+  deepseek: { baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
+  openrouter: { baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4.1-mini' },
+};
+
+const state = {
+  unlocked: false,
+  vaultToken: '',
+  vaultSlot: '',
+  cryptoKey: null,
+  rev: 0,
+  lastSyncedAt: 0,
+  tasks: [],
+  briefing: null,
+  apiConfig: {
+    baseUrl: DEFAULT_BASE_URL,
+    apiKey: '',
+    model: DEFAULT_MODEL,
+  },
+  filterStatus: 'all',
+  filterCategory: 'all',
+  search: '',
+  expandedTaskIds: new Set(),
+  editingSteps: [],
+  breakdownSteps: [],
+  breakdownReady: false,
+  pendingUpdateChanges: [],
+  confirmResolver: null,
+  syncQueue: Promise.resolve(),
+  lastVisibilityPullAt: 0,
+};
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function makeId(prefix) {
+  const bytes = new Uint8Array(4);
+  crypto.getRandomValues(bytes);
+  const rand = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${prefix}_${Date.now().toString(36)}_${rand}`;
+}
+
+function maskApiKey(key) {
+  const k = String(key || '').trim();
+  if (!k) return '';
+  if (k.length <= 8) return `${k.slice(0, 2)}****`;
+  return `${k.slice(0, 5)}••••${k.slice(-4)}`;
+}
+
+function showToast(message, type = 'info') {
+  const container = $('#toast-container');
+  const el = document.createElement('div');
+  el.className = `toast ${type === 'error' ? 'is-error' : type === 'success' ? 'is-success' : ''}`;
+  el.textContent = message;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transition = 'opacity 0.25s ease';
+    setTimeout(() => el.remove(), 260);
+  }, 3400);
+}
+
+function setSaveBadge(text) {
+  const el = $('#save-badge');
+  if (el) el.textContent = text;
+}
+
+/* =========================================================
+   Crypto & Base64url Helpers (matches provision.mjs)
+   ========================================================= */
+function decodeBase64Url(str) {
+  const norm = str.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = norm.length % 4 === 0 ? '' : '='.repeat(4 - (norm.length % 4));
+  const bin = atob(norm + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function encodeBase64Url(bytes) {
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function extractTokenFromInput(rawInput) {
+  const text = String(rawInput || '').trim();
+  if (!text) return '';
+  if (/^[A-Za-z0-9_-]{43}$/.test(text)) return text;
+  try {
+    const parsed = new URL(text);
+    const params = new URLSearchParams(parsed.hash.slice(1));
+    const k = params.get('k') || '';
+    if (/^[A-Za-z0-9_-]{43}$/.test(k)) return k;
+  } catch {}
+  const match = text.match(/[#&?]k=([A-Za-z0-9_-]{43})/);
+  return match ? match[1] : '';
+}
+
+async function deriveVaultCredentials(token) {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    throw new Error('密钥格式不正确，请粘贴完整的专属解锁链接或 43 位密钥');
+  }
+  const rawKey = decodeBase64Url(token);
+  if (rawKey.length !== 32) {
+    throw new Error('密钥长度不是 32 字节');
+  }
+  const prefix = encoder.encode('task-hub-slot-v1:');
+  const combined = new Uint8Array(prefix.length + rawKey.length);
+  combined.set(prefix, 0);
+  combined.set(rawKey, prefix.length);
+  const hashBuf = await crypto.subtle.digest('SHA-256', combined);
+  const slot = Array.from(new Uint8Array(hashBuf), (b) => b.toString(16).padStart(2, '0')).join('');
+  const cryptoKey = await crypto.subtle.importKey('raw', rawKey, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  return { slot, cryptoKey };
+}
+
+async function encryptVault(cryptoKey, slot, rev, plaintextObj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const aad = encoder.encode(`task-hub-v1:${slot}:rev:${rev}`);
+  const plainBytes = encoder.encode(JSON.stringify(plaintextObj));
+  const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, cryptoKey, plainBytes);
+  const cipherBytes = new Uint8Array(cipherBuf);
+  const packed = new Uint8Array(iv.length + cipherBytes.length);
+  packed.set(iv, 0);
+  packed.set(cipherBytes, iv.length);
+  return encodeBase64Url(packed);
+}
+
+async function decryptVault(cryptoKey, slot, rev, ciphertextStr) {
+  const packed = decodeBase64Url(ciphertextStr);
+  if (packed.length < 28) throw new Error('云端密文格式异常');
+  const iv = packed.subarray(0, 12);
+  const data = packed.subarray(12);
+  const aad = encoder.encode(`task-hub-v1:${slot}:rev:${rev}`);
+  const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: aad }, cryptoKey, data);
+  return JSON.parse(decoder.decode(plainBuf));
+}
+
+/* =========================================================
+   Normalization & Computed Helpers
+   ========================================================= */
+function normalizeStep(step) {
+  if (!step || typeof step !== 'object') return null;
+  const title = String(step.title ?? '').trim();
+  if (!title) return null;
+  return {
+    id: typeof step.id === 'string' && step.id.trim() ? step.id.trim() : makeId('stp'),
+    title,
+    done: Boolean(step.done),
+  };
+}
+
+function normalizeLog(log) {
+  if (!log || typeof log !== 'object') return null;
+  const note = String(log.note ?? '').trim();
+  if (!note) return null;
+  const source = ['manual', 'ai', 'system'].includes(log.source) ? log.source : 'manual';
+  return {
+    id: typeof log.id === 'string' && log.id.trim() ? log.id.trim() : makeId('log'),
+    at: typeof log.at === 'string' && !Number.isNaN(Date.parse(log.at)) ? log.at : new Date().toISOString(),
+    note,
+    source,
+  };
+}
+
+function normalizeTask(raw) {
+  const now = new Date().toISOString();
+  const status = VALID_STATUSES.has(raw?.status) ? raw.status : 'active';
+  const priority = VALID_PRIORITIES.has(raw?.priority) ? raw.priority : 'medium';
+  const progressMode = raw?.progressMode === 'manual' ? 'manual' : 'auto';
+  const manualProgressNum = Number(raw?.manualProgress);
+  const manualProgress = Number.isFinite(manualProgressNum)
+    ? Math.max(0, Math.min(100, Math.round(manualProgressNum)))
+    : 0;
+  const steps = Array.isArray(raw?.steps) ? raw.steps.map(normalizeStep).filter(Boolean) : [];
+  const logs = Array.isArray(raw?.logs) ? raw.logs.map(normalizeLog).filter(Boolean).slice(-50) : [];
+
+  return {
+    id: typeof raw?.id === 'string' && raw.id.trim() ? raw.id.trim() : makeId('tsk'),
+    title: String(raw?.title ?? '未命名任务').trim() || '未命名任务',
+    category: String(raw?.category ?? '默认').trim() || '默认',
+    status,
+    priority,
+    progressMode,
+    manualProgress,
+    lastCheckpoint: String(raw?.lastCheckpoint ?? '').trim(),
+    nextAction: String(raw?.nextAction ?? '').trim(),
+    blocker: String(raw?.blocker ?? '').trim(),
+    steps,
+    logs,
+    createdAt: typeof raw?.createdAt === 'string' && !Number.isNaN(Date.parse(raw.createdAt)) ? raw.createdAt : now,
+    updatedAt: typeof raw?.updatedAt === 'string' && !Number.isNaN(Date.parse(raw.updatedAt)) ? raw.updatedAt : now,
+  };
+}
+
+function computeProgress(task) {
+  if (task.progressMode === 'manual') return Number(task.manualProgress) || 0;
+  if (task.status === 'done') return 100;
+  const total = Array.isArray(task.steps) ? task.steps.length : 0;
+  if (total === 0) return 0;
+  const done = task.steps.filter((s) => s.done).length;
+  return Math.round((done / total) * 100);
+}
+
+function daysSince(iso) {
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return 0;
+  return Math.max(0, Math.floor((Date.now() - ts) / (24 * 3600 * 1000)));
+}
+
+function formatRelativeTime(iso) {
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return '刚刚';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} 分钟前`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr} 小时前`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 30) return `${diffDay} 天前`;
+  return new Date(ts).toLocaleDateString('zh-CN');
+}
+
+function formatShortDateTime(iso) {
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return '';
+  const d = new Date(ts);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/* =========================================================
+   Firebase RTDB Encrypted Cloud Sync
+   ========================================================= */
+function getVaultUrl(slot) {
+  return `${FIREBASE_ORIGIN}/taskHub/vaults/${slot}.json`;
+}
+
+async function pullCloud({ silent = false } = {}) {
+  if (!state.vaultSlot || !state.cryptoKey) throw new Error('尚未解锁云端密钥');
+  if (!silent) setSaveBadge('同步中...');
+
+  const res = await fetch(getVaultUrl(state.vaultSlot), {
+    method: 'GET',
+    credentials: 'omit',
+    cache: 'no-store',
+    referrerPolicy: 'no-referrer',
+  });
+  if (res.status === 401 || res.status === 403) {
+    throw new Error('密钥无效或云端库未初始化，请检查专属链接是否正确');
+  }
+  if (!res.ok) {
+    throw new Error(`云端拉取失败 (${res.status})`);
+  }
+
+  const envelope = await res.json();
+  if (!envelope || typeof envelope.ciphertext !== 'string' || typeof envelope.rev !== 'number') {
+    throw new Error('云端加密数据格式异常');
+  }
+
+  let decrypted;
+  try {
+    decrypted = await decryptVault(state.cryptoKey, state.vaultSlot, envelope.rev, envelope.ciphertext);
+  } catch {
+    throw new Error('解密失败：密钥不匹配或密文已损坏');
+  }
+
+  state.rev = envelope.rev;
+  state.lastSyncedAt = Date.now();
+  state.tasks = Array.isArray(decrypted?.tasksData?.tasks)
+    ? decrypted.tasksData.tasks.map(normalizeTask)
+    : [];
+  state.briefing = decrypted?.tasksData?.briefing && typeof decrypted.tasksData.briefing === 'object'
+    ? decrypted.tasksData.briefing
+    : null;
+  state.apiConfig = {
+    baseUrl: typeof decrypted?.apiConfig?.baseUrl === 'string' && decrypted.apiConfig.baseUrl.trim()
+      ? decrypted.apiConfig.baseUrl.trim()
+      : DEFAULT_BASE_URL,
+    apiKey: typeof decrypted?.apiConfig?.apiKey === 'string' ? decrypted.apiConfig.apiKey.trim() : '',
+    model: typeof decrypted?.apiConfig?.model === 'string' && decrypted.apiConfig.model.trim()
+      ? decrypted.apiConfig.model.trim()
+      : DEFAULT_MODEL,
+  };
+
+  if (state.expandedTaskIds.size === 0 && state.tasks.length > 0) {
+    const firstActive = state.tasks.find((t) => t.status === 'active') || state.tasks[0];
+    if (firstActive) state.expandedTaskIds.add(firstActive.id);
+  }
+
+  setSaveBadge(`云端已同步 · v${state.rev}`);
+  renderAll();
+  return envelope.rev;
+}
+
+function enqueuePush() {
+  const run = async () => {
+    setSaveBadge('正在同步...');
+    const nextRev = state.rev + 1;
+    const payload = {
+      version: 1,
+      tasksData: {
+        version: 1,
+        briefing: state.briefing,
+        tasks: state.tasks,
+      },
+      apiConfig: state.apiConfig,
+    };
+
+    const ciphertext = await encryptVault(state.cryptoKey, state.vaultSlot, nextRev, payload);
+    const res = await fetch(`${getVaultUrl(state.vaultSlot)}?print=silent`, {
+      method: 'PUT',
+      credentials: 'omit',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ciphertext,
+        rev: nextRev,
+        updated: { '.sv': 'timestamp' },
+      }),
+    });
+
+    if (res.status === 401 || res.status === 403) {
+      await pullCloud({ silent: true });
+      const err = new Error('检测到其他设备有新改动，已自动拉取最新云端版本，请重新确认刚才的修改');
+      err.isConflict = true;
+      throw err;
+    }
+    if (!res.ok) {
+      throw new Error(`云端保存失败 (${res.status})`);
+    }
+
+    state.rev = nextRev;
+    state.lastSyncedAt = Date.now();
+    setSaveBadge(`云端已同步 · v${state.rev}`);
+    updateSyncMetaText();
+  };
+
+  const next = state.syncQueue.then(run, run);
+  state.syncQueue = next.catch(() => {});
+  return next;
+}
+
+/* =========================================================
+   Direct Browser OpenAI-Compatible AI Engine
+   ========================================================= */
+function normalizeChatUrl(baseUrl) {
+  let clean = String(baseUrl || DEFAULT_BASE_URL).trim().replace(/\/+$/, '');
+  if (!/^https:\/\//i.test(clean)) {
+    throw new Error('云端网页要求 Base URL 必须以 https:// 开头');
+  }
+  if (/\/chat\/completions$/i.test(clean)) return clean;
+  if (/\/v\d+$/i.test(clean)) return `${clean}/chat/completions`;
+  return `${clean}/v1/chat/completions`;
+}
+
+function shouldOmitTemperature(model) {
+  const m = String(model || '').toLowerCase();
+  return /^(o1|o3|o4|gpt-5|gpt-6)/.test(m) || /\/(o1|o3|o4|gpt-5|gpt-6)/.test(m);
+}
+
+function extractJsonObject(text) {
+  const raw = String(text || '').trim();
+  if (!raw) throw new Error('AI 返回内容为空');
+  const fenceMatch = raw.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  const candidate = fenceMatch ? fenceMatch[1].trim() : raw;
+  try {
+    return JSON.parse(candidate);
+  } catch {
+    const start = candidate.indexOf('{');
+    const end = candidate.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      return JSON.parse(candidate.slice(start, end + 1));
+    }
+    throw new Error('AI 返回内容不是合法 JSON，请重试或更换模型');
+  }
+}
+
+function translateApiError(status, bodyText) {
+  let detail = '';
+  try {
+    const parsed = JSON.parse(bodyText);
+    detail = parsed?.error?.message || parsed?.message || '';
+  } catch {
+    detail = bodyText.slice(0, 180);
+  }
+  const suffix = detail ? `（${detail}）` : '';
+  if (status === 401) return `API Key 无效或已过期，请检查设置${suffix}`;
+  if (status === 403) return `没有访问权限或账户额度受限${suffix}`;
+  if (status === 404) return `接口地址或模型名不存在，请检查 Base URL 与 Model${suffix}`;
+  if (status === 429) return `请求频率超限或账户余额不足 (429)${suffix}`;
+  if (status >= 500) return `上游模型服务暂时异常 (${status})${suffix}`;
+  return `请求模型失败 (${status})${suffix}`;
+}
+
+async function callOpenAIChat({ messages, jsonMode = false, maxTokens = 1400, temperature = 0.3, overrideCfg = null }) {
+  const cfg = overrideCfg || state.apiConfig;
+  if (!cfg.apiKey) {
+    throw new Error('尚未配置 API Key，请点击右上角「设置」填写后再试');
+  }
+  const endpoint = normalizeChatUrl(cfg.baseUrl);
+  const model = cfg.model || DEFAULT_MODEL;
+
+  const buildPayload = (useJson) => {
+    const payload = { model, messages, max_tokens: maxTokens };
+    if (!shouldOmitTemperature(model)) payload.temperature = temperature;
+    if (useJson) payload.response_format = { type: 'json_object' };
+    return payload;
+  };
+
+  const doFetch = async (useJson) => {
+    const started = Date.now();
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 45000);
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${cfg.apiKey}`,
+        },
+        body: JSON.stringify(buildPayload(useJson)),
+        signal: ctrl.signal,
+      });
+      const text = await res.text();
+      return { res, text, latencyMs: Date.now() - started };
+    } catch (err) {
+      if (err?.name === 'AbortError') {
+        throw new Error('请求模型超时（45秒），请检查网络或尝试切换备用地址');
+      }
+      throw new Error(`网络请求失败（请确认接口支持浏览器 CORS 或网络畅通）：${err.message}`);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  let attempt = await doFetch(jsonMode);
+  if (!attempt.res.ok && jsonMode && attempt.res.status === 400 && /response_format/i.test(attempt.text)) {
+    attempt = await doFetch(false);
+  }
+  if (!attempt.res.ok) {
+    throw new Error(translateApiError(attempt.res.status, attempt.text));
+  }
+
+  let data;
+  try {
+    data = JSON.parse(attempt.text);
+  } catch {
+    throw new Error('上游返回的响应不是合法 JSON');
+  }
+  const content = data?.choices?.[0]?.message?.content;
+  if (typeof content !== 'string' || !content.trim()) {
+    throw new Error('模型未返回有效文本内容');
+  }
+  return {
+    content: content.trim(),
+    model: data?.model || model,
+    latencyMs: attempt.latencyMs,
+  };
+}
+
+/* =========================================================
+   Theme Management (Modern Web Guidance dark-mode-toggle)
+   ========================================================= */
+const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+
+function getStoredScheme() {
+  try {
+    const val = localStorage.getItem('color-scheme');
+    return val === 'light' || val === 'dark' ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+function getSystemScheme() {
+  return darkMedia.matches ? 'dark' : 'light';
+}
+
+function getEffectiveScheme() {
+  return getStoredScheme() ?? getSystemScheme();
+}
+
+function applyScheme(stored) {
+  colorSchemeMeta.content = stored ?? 'light dark';
+  syncThemeSettingsUI();
+}
+
+function setThemePreference(mode) {
+  try {
+    if (mode === 'light' || mode === 'dark') {
+      localStorage.setItem('color-scheme', mode);
+    } else {
+      localStorage.removeItem('color-scheme');
+    }
+  } catch {}
+  applyScheme(mode === 'light' || mode === 'dark' ? mode : null);
+}
+
+function toggleTwoStateTheme() {
+  const target = getEffectiveScheme() === 'dark' ? 'light' : 'dark';
+  if (target === getSystemScheme()) {
+    setThemePreference('system');
+  } else {
+    setThemePreference(target);
+  }
+}
+
+function syncThemeSettingsUI() {
+  const currentMode = getStoredScheme() ?? 'system';
+  for (const radio of $$('input[name="themeMode"]')) {
+    radio.checked = radio.value === currentMode;
+  }
+  const sysLabel = $('#theme-system-label');
+  if (sysLabel) {
+    sysLabel.textContent = `跟随系统（当前${getSystemScheme() === 'dark' ? '深色' : '浅色'}）`;
+  }
+}
+
+darkMedia.addEventListener('change', syncThemeSettingsUI);
+window.addEventListener('storage', (e) => {
+  if (e.key === 'color-scheme') applyScheme(getStoredScheme());
+});
+
+/* =========================================================
+   Dialog Helpers & Safari closedby Fallback
+   ========================================================= */
+function setupDialogs() {
+  for (const dlg of $$('dialog.modal')) {
+    dlg.addEventListener('close', () => {
+      if (dlg.id === 'dialog-confirm' && state.confirmResolver) {
+        const res = state.confirmResolver;
+        state.confirmResolver = null;
+        res(dlg.returnValue === 'confirm');
+      }
+      dlg.returnValue = '';
+    });
+  }
+
+  for (const btn of $$('[data-close-dialog]')) {
+    btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.dataset.closeDialog);
+      if (target && target.open) target.close('cancel');
+    });
+  }
+
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    const isOutside = (e, dialog) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    for (const dialog of $$('dialog[closedby="any"]')) {
+      let pressedOutside = false;
+      dialog.addEventListener('pointerdown', (e) => {
+        pressedOutside = isOutside(e, dialog);
+      });
+      dialog.addEventListener('pointerup', (e) => {
+        if (pressedOutside && isOutside(e, dialog) && dialog.open) {
+          dialog.close('cancel');
+        }
+        pressedOutside = false;
+      });
+    }
+  }
+}
+
+function askConfirm(title, message) {
+  const dlg = $('#dialog-confirm');
+  $('#confirm-title').textContent = title;
+  $('#confirm-message').textContent = message;
+  dlg.returnValue = '';
+  dlg.showModal();
+  return new Promise((resolve) => {
+    state.confirmResolver = resolve;
+  });
+}
+
+/* =========================================================
+   Rendering
+   ========================================================= */
+function updateSyncMetaText() {
+  const el = $('#sync-meta-info');
+  if (!el) return;
+  const ts = state.lastSyncedAt ? formatShortDateTime(new Date(state.lastSyncedAt).toISOString()) : '—';
+  el.textContent = `当前云端版本：v${state.rev} · 最近同步：${ts} · AES-256-GCM 端到端加密`;
+}
+
+function renderAll() {
+  renderApiStatus();
+  renderKPIs();
+  renderBriefing();
+  renderFilterCountsAndCategories();
+  renderTaskList();
+  updateSyncMetaText();
+}
+
+function renderApiStatus() {
+  const dot = $('#api-status-dot');
+  const ready = Boolean(state.apiConfig.apiKey);
+  if (dot) dot.classList.toggle('is-ready', ready);
+  const btn = $('#btn-open-settings');
+  if (btn) {
+    btn.title = ready
+      ? `已配置模型：${state.apiConfig.model}`
+      : '尚未配置 API Key，点击前往设置';
+  }
+}
+
+function renderKPIs() {
+  const visible = state.tasks.filter((t) => t.status !== 'archived');
+  const active = visible.filter((t) => t.status === 'active');
+  const done = visible.filter((t) => t.status === 'done');
+  const openTasks = visible.filter((t) => t.status !== 'done');
+
+  let totalSteps = 0;
+  let doneSteps = 0;
+  for (const t of visible) {
+    totalSteps += t.steps.length;
+    doneSteps += t.steps.filter((s) => s.done).length;
+  }
+
+  const avgProgress = openTasks.length > 0
+    ? Math.round(openTasks.reduce((acc, t) => acc + computeProgress(t), 0) / openTasks.length)
+    : (visible.length > 0 ? 100 : 0);
+
+  const attentionCount = visible.filter(
+    (t) => t.status === 'blocked' || (t.status === 'active' && daysSince(t.updatedAt) >= 3)
+  ).length;
+
+  $('#kpi-active').textContent = String(active.length);
+  $('#kpi-avg-progress').textContent = `${avgProgress}%`;
+  $('#kpi-steps-ratio').textContent = `${doneSteps}/${totalSteps} 步`;
+  $('#kpi-progress-fill').style.width = `${avgProgress}%`;
+
+  const attEl = $('#kpi-attention');
+  attEl.textContent = String(attentionCount);
+  attEl.classList.toggle('has-warning', attentionCount > 0);
+
+  $('#kpi-done').textContent = String(done.length);
+  $('#kpi-total-hint').textContent = `共 ${visible.length} 个任务`;
+}
+
+function renderBriefing() {
+  const b = state.briefing;
+  const titleEl = $('#briefing-title');
+  const timeEl = $('#briefing-time');
+  const contentEl = $('#briefing-content');
+
+  if (!b) {
+    titleEl.textContent = '忘记上次停在哪？让 AI 帮你一眼接上上下文';
+    timeEl.textContent = '';
+    contentEl.className = 'briefing-empty';
+    contentEl.textContent = '还没有生成续做简报。点击右上角「生成 / 刷新简报」，AI 会结合进度、停滞天数与卡点给出今日最值得先动手的 1–3 个微动作。';
+    return;
+  }
+
+  titleEl.textContent = b.headline || '当前断点续做简报';
+  timeEl.textContent = b.generatedAt ? `更新于 ${formatRelativeTime(b.generatedAt)}` : '';
+
+  const parts = [];
+  if (Array.isArray(b.topActions) && b.topActions.length > 0) {
+    parts.push('<div class="briefing-actions-grid">');
+    for (const act of b.topActions) {
+      parts.push(`
+        <button type="button" class="briefing-focus-card" data-jump-task="${escapeHtml(act.taskId)}">
+          <div class="bf-head">
+            <span class="bf-title">${escapeHtml(act.taskTitle)}</span>
+            <span class="bf-mins tabular">约 ${escapeHtml(act.estimatedMinutes || 15)} 分钟</span>
+          </div>
+          <div class="bf-step"><strong>下一步：</strong>${escapeHtml(act.nextMicroStep)}</div>
+          ${act.reason ? `<div class="bf-reason">${escapeHtml(act.reason)}</div>` : ''}
+        </button>
+      `);
+    }
+    parts.push('</div>');
+  } else {
+    parts.push('<div class="briefing-empty">当前没有需要优先推进的未完成任务。</div>');
+  }
+
+  if (Array.isArray(b.blockers) && b.blockers.length > 0) {
+    parts.push('<div class="briefing-blockers">');
+    for (const blk of b.blockers) {
+      parts.push(`
+        <div class="briefing-blocker-item">
+          <div>
+            <strong>卡点 · ${escapeHtml(blk.taskTitle)}：</strong>
+            ${escapeHtml(blk.issue)}${blk.suggestion ? ` → 建议：${escapeHtml(blk.suggestion)}` : ''}
+          </div>
+          <button type="button" data-jump-task="${escapeHtml(blk.taskId)}">定位任务 ↗</button>
+        </div>
+      `);
+    }
+    parts.push('</div>');
+  }
+
+  contentEl.className = '';
+  contentEl.innerHTML = parts.join('');
+}
+
+function renderFilterCountsAndCategories() {
+  const visible = state.tasks.filter((t) => t.status !== 'archived');
+  const counts = {
+    all: visible.length,
+    active: visible.filter((t) => t.status === 'active').length,
+    blocked: visible.filter((t) => t.status === 'blocked').length,
+    paused: visible.filter((t) => t.status === 'paused').length,
+    done: visible.filter((t) => t.status === 'done').length,
+  };
+
+  for (const [key, val] of Object.entries(counts)) {
+    const span = document.querySelector(`[data-count="${key}"]`);
+    if (span) span.textContent = String(val);
+  }
+
+  for (const btn of $$('.tab-btn')) {
+    const active = btn.dataset.status === state.filterStatus;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+  }
+
+  const categories = [...new Set(visible.map((t) => t.category || '默认'))];
+  if (state.filterCategory !== 'all' && !categories.includes(state.filterCategory)) {
+    state.filterCategory = 'all';
+  }
+
+  const pillsEl = $('#category-pills');
+  if (categories.length <= 1) {
+    pillsEl.innerHTML = '';
+    return;
+  }
+
+  const html = [
+    `<button type="button" class="pill-btn ${state.filterCategory === 'all' ? 'is-active' : ''}" data-category="all">全部分类</button>`,
+    ...categories.map(
+      (cat) =>
+        `<button type="button" class="pill-btn ${state.filterCategory === cat ? 'is-active' : ''}" data-category="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`
+    ),
+  ];
+  pillsEl.innerHTML = html.join('');
+}
+
+function getFilteredTasks() {
+  const q = state.search.trim().toLowerCase();
+  const statusWeight = { blocked: 0, active: 1, paused: 2, done: 3, archived: 4 };
+  const prioWeight = { high: 0, medium: 1, low: 2 };
+
+  return state.tasks
+    .filter((t) => t.status !== 'archived')
+    .filter((t) => state.filterStatus === 'all' || t.status === state.filterStatus)
+    .filter((t) => state.filterCategory === 'all' || (t.category || '默认') === state.filterCategory)
+    .filter((t) => {
+      if (!q) return true;
+      const hay = [
+        t.title,
+        t.category,
+        t.lastCheckpoint,
+        t.nextAction,
+        t.blocker,
+        ...t.steps.map((s) => s.title),
+      ].join(' ').toLowerCase();
+      return hay.includes(q);
+    })
+    .sort((a, b) => {
+      const sw = (statusWeight[a.status] ?? 9) - (statusWeight[b.status] ?? 9);
+      if (sw !== 0) return sw;
+      const pw = (prioWeight[a.priority] ?? 9) - (prioWeight[b.priority] ?? 9);
+      if (pw !== 0) return pw;
+      return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
+    });
+}
+
+function renderTaskList() {
+  const listEl = $('#task-list');
+  const tasks = getFilteredTasks();
+
+  if (tasks.length === 0) {
+    listEl.innerHTML = `
+      <div class="empty-state">
+        <h3>当前筛选下没有任务</h3>
+        <p>可以用右上角「+ AI 拆解」丢一句话自动拆步骤，或点「+ 手动新建」开始记录进度。</p>
+      </div>
+    `;
+    return;
+  }
+
+  listEl.innerHTML = tasks
+    .map((task) => {
+      const pct = computeProgress(task);
+      const totalSteps = task.steps.length;
+      const doneSteps = task.steps.filter((s) => s.done).length;
+      const ratioText = task.progressMode === 'manual'
+        ? `手动 · ${pct}%`
+        : totalSteps > 0
+          ? `${doneSteps}/${totalSteps} · ${pct}%`
+          : `${pct}%`;
+
+      const fillClass = task.status === 'done'
+        ? 'is-done'
+        : task.status === 'blocked'
+          ? 'is-blocked'
+          : task.status === 'paused'
+            ? 'is-paused'
+            : '';
+
+      const staleDays = daysSince(task.updatedAt);
+      const isStale = task.status === 'active' && staleDays >= 3;
+      const isExpanded = state.expandedTaskIds.has(task.id);
+
+      const stepsHtml = isExpanded
+        ? `
+          <div class="inline-steps">
+            ${totalSteps === 0
+              ? '<div class="hint-text">还没有子步骤，可以点「编辑详情」添加。</div>'
+              : task.steps
+                  .map(
+                    (step) => `
+                  <label class="inline-step-item ${step.done ? 'is-done' : ''}">
+                    <input type="checkbox" data-toggle-step="${escapeHtml(step.id)}" data-task-id="${escapeHtml(task.id)}" ${step.done ? 'checked' : ''}>
+                    <span class="inline-step-text">${escapeHtml(step.title)}</span>
+                  </label>
+                `
+                  )
+                  .join('')}
+          </div>
+        `
+        : '';
+
+      return `
+        <article class="task-card ${task.status === 'done' ? 'is-done-card' : ''}" data-task-card="${escapeHtml(task.id)}">
+          <div class="task-card-header">
+            <div class="task-title-block">
+              <span class="prio-dot prio-${escapeHtml(task.priority)}" title="优先级：${escapeHtml(PRIORITY_LABELS[task.priority] || '')}"></span>
+              <h3 class="task-title">${escapeHtml(task.title)}</h3>
+              <span class="badge badge-cat">${escapeHtml(task.category || '默认')}</span>
+              <span class="badge badge-status-${escapeHtml(task.status)}">${escapeHtml(STATUS_LABELS[task.status] || task.status)}</span>
+              ${isStale ? `<span class="badge badge-stale tabular">停滞 ${staleDays} 天</span>` : ''}
+            </div>
+            <div class="task-meta-right">
+              <span class="updated-time tabular" title="最近更新时间">更新于 ${escapeHtml(formatRelativeTime(task.updatedAt))}</span>
+            </div>
+          </div>
+
+          <div class="task-progress-row">
+            <div class="progress-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${escapeHtml(task.title)} 进度">
+              <div class="progress-fill ${fillClass}" style="width: ${pct}%"></div>
+            </div>
+            <span class="task-progress-label tabular">${escapeHtml(ratioText)}</span>
+          </div>
+
+          <div class="checkpoint-box">
+            <div class="cp-line">
+              <span class="cp-tag">上次停在</span>
+              <span class="cp-text ${task.lastCheckpoint ? '' : 'cp-empty'}">${escapeHtml(task.lastCheckpoint || '未记录断点，点击编辑或用碎碎念更新')}</span>
+            </div>
+            <div class="cp-line">
+              <span class="cp-tag cp-tag-next">下一步</span>
+              <span class="cp-text ${task.nextAction ? '' : 'cp-empty'}">${escapeHtml(task.nextAction || '未设定下一步最小动作')}</span>
+            </div>
+            ${task.blocker ? `
+              <div class="cp-line">
+                <span class="cp-tag cp-tag-blocker">当前卡点</span>
+                <span class="cp-text">${escapeHtml(task.blocker)}</span>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="task-card-footer">
+            <div class="task-card-actions">
+              <button type="button" class="btn btn-ghost btn-xs" data-expand-task="${escapeHtml(task.id)}">
+                ${isExpanded ? '收起步骤 ▲' : `展开步骤 (${doneSteps}/${totalSteps}) ▼`}
+              </button>
+              <button type="button" class="btn btn-secondary btn-xs" data-ai-update-task="${escapeHtml(task.id)}">
+                ✦ 碎碎念更新
+              </button>
+              <button type="button" class="btn btn-ghost btn-xs" data-edit-task="${escapeHtml(task.id)}">
+                编辑详情
+              </button>
+            </div>
+            ${task.status !== 'done'
+              ? `<button type="button" class="btn btn-ghost btn-xs" data-complete-task="${escapeHtml(task.id)}">✓ 标记完成</button>`
+              : `<button type="button" class="btn btn-ghost btn-xs" data-reopen-task="${escapeHtml(task.id)}">↺ 恢复进行</button>`}
+          </div>
+
+          ${stepsHtml}
+        </article>
+      `;
+    })
+    .join('');
+}
+
+/* =========================================================
+   Task CRUD & Cloud Persistence
+   ========================================================= */
+async function toggleInlineStep(taskId, stepId, done) {
+  const idx = state.tasks.findIndex((t) => t.id === taskId);
+  if (idx === -1) return;
+
+  const snapshot = structuredClone(state.tasks);
+  const task = state.tasks[idx];
+  const now = new Date().toISOString();
+  const changedStep = task.steps.find((s) => s.id === stepId);
+
+  task.steps = task.steps.map((s) => (s.id === stepId ? { ...s, done } : s));
+  const allDone = task.steps.length > 0 && task.steps.every((s) => s.done);
+  const firstPending = task.steps.find((s) => !s.done);
+
+  if (done && changedStep) {
+    task.lastCheckpoint = `已完成「${changedStep.title}」`;
+    if (firstPending) {
+      task.nextAction = firstPending.title;
+    } else if (allDone) {
+      task.nextAction = '所有子步骤已完成，可检查收尾并标记任务完成';
+    }
+  }
+  task.logs = [...task.logs, normalizeLog({
+    note: `${done ? '完成步骤' : '取消完成'}：${changedStep?.title || ''}`,
+    source: 'manual',
+    at: now,
+  })].filter(Boolean).slice(-50);
+  task.updatedAt = now;
+
+  renderAll();
+  try {
+    await enqueuePush();
+  } catch (err) {
+    if (!err.isConflict) {
+      state.tasks = snapshot;
+      setSaveBadge('同步失败');
+      renderAll();
+    }
+    showToast(err.message, 'error');
+  }
+}
+
+async function quickSetStatus(taskId, newStatus) {
+  const idx = state.tasks.findIndex((t) => t.id === taskId);
+  if (idx === -1) return;
+
+  const snapshot = structuredClone(state.tasks);
+  const now = new Date().toISOString();
+  const task = state.tasks[idx];
+  task.status = newStatus;
+  task.updatedAt = now;
+  task.logs = [...task.logs, normalizeLog({
+    note: newStatus === 'done' ? '标记任务为已完成' : '恢复任务为进行中',
+    source: 'manual',
+    at: now,
+  })].filter(Boolean).slice(-50);
+
+  renderAll();
+  try {
+    await enqueuePush();
+    showToast(newStatus === 'done' ? '任务已标记完成并同步' : '任务已恢复进行并同步', 'success');
+  } catch (err) {
+    if (!err.isConflict) {
+      state.tasks = snapshot;
+      setSaveBadge('同步失败');
+      renderAll();
+    }
+    showToast(err.message, 'error');
+  }
+}
+
+function jumpToTask(taskId) {
+  const exists = state.tasks.find((t) => t.id === taskId);
+  if (!exists) return;
+  if (state.filterStatus !== 'all' && state.filterStatus !== exists.status) state.filterStatus = 'all';
+  if (state.filterCategory !== 'all' && state.filterCategory !== exists.category) state.filterCategory = 'all';
+  state.search = '';
+  $('#search-input').value = '';
+  state.expandedTaskIds.add(taskId);
+  renderAll();
+
+  const card = document.querySelector(`[data-task-card="${CSS.escape(taskId)}"]`);
+  if (card) {
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.classList.add('is-highlighted');
+    setTimeout(() => card.classList.remove('is-highlighted'), 1800);
+  }
+}
+
+/* =========================================================
+   Dialog 1: Create / Edit Task
+   ========================================================= */
+function renderStepEditorList(containerEl, stepsArr, onMutate) {
+  if (stepsArr.length === 0) {
+    containerEl.innerHTML = '<div class="hint-text">暂无步骤，在下方输入添加。</div>';
+    return;
+  }
+  containerEl.innerHTML = stepsArr
+    .map(
+      (s, idx) => `
+      <div class="step-edit-row" data-step-idx="${idx}">
+        <input type="checkbox" data-step-check="${idx}" ${s.done ? 'checked' : ''} aria-label="标记步骤完成">
+        <input type="text" data-step-title="${idx}" value="${escapeHtml(s.title)}" aria-label="步骤内容">
+        <div class="step-edit-actions">
+          <button type="button" class="step-mini-btn" data-step-up="${idx}" title="上移" ${idx === 0 ? 'disabled' : ''}>↑</button>
+          <button type="button" class="step-mini-btn" data-step-down="${idx}" title="下移" ${idx === stepsArr.length - 1 ? 'disabled' : ''}>↓</button>
+          <button type="button" class="step-mini-btn is-del" data-step-del="${idx}" title="删除步骤">✕</button>
+        </div>
+      </div>
+    `
+    )
+    .join('');
+
+  containerEl.oninput = (e) => {
+    const idxAttr = e.target.dataset.stepTitle;
+    if (idxAttr !== undefined) stepsArr[Number(idxAttr)].title = e.target.value;
+  };
+  containerEl.onchange = (e) => {
+    const idxAttr = e.target.dataset.stepCheck;
+    if (idxAttr !== undefined) stepsArr[Number(idxAttr)].done = e.target.checked;
+  };
+  containerEl.onclick = (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.dataset.stepUp !== undefined) {
+      const i = Number(btn.dataset.stepUp);
+      if (i > 0) {
+        [stepsArr[i - 1], stepsArr[i]] = [stepsArr[i], stepsArr[i - 1]];
+        onMutate();
+      }
+    } else if (btn.dataset.stepDown !== undefined) {
+      const i = Number(btn.dataset.stepDown);
+      if (i < stepsArr.length - 1) {
+        [stepsArr[i], stepsArr[i + 1]] = [stepsArr[i + 1], stepsArr[i]];
+        onMutate();
+      }
+    } else if (btn.dataset.stepDel !== undefined) {
+      stepsArr.splice(Number(btn.dataset.stepDel), 1);
+      onMutate();
+    }
+  };
+}
+
+function updateRangeProgressFallback(rangeEl) {
+  if (!CSS.supports('accent-color', 'auto')) {
+    rangeEl.style.setProperty('--progress', `${rangeEl.value}%`);
+  }
+}
+
+function openTaskDialog(taskId = null) {
+  const dlg = $('#dialog-task');
+  const isEdit = Boolean(taskId);
+  const task = isEdit ? state.tasks.find((t) => t.id === taskId) : null;
+
+  $('#dialog-task-title').textContent = isEdit ? '编辑任务详情' : '手动新建任务';
+  $('#task-id').value = task?.id || '';
+  $('#task-title').value = task?.title || '';
+  $('#task-category').value = task?.category || '';
+  $('#task-priority').value = task?.priority || 'medium';
+  $('#task-status').value = task?.status || 'active';
+  $('#task-checkpoint').value = task?.lastCheckpoint || '';
+  $('#task-next-action').value = task?.nextAction || '';
+  $('#task-blocker').value = task?.blocker || '';
+  $('#task-append-log').value = '';
+
+  const mode = task?.progressMode || 'auto';
+  for (const r of $$('input[name="progressMode"]')) r.checked = r.value === mode;
+
+  const manualVal = task?.manualProgress ?? computeProgress(task || { steps: [] });
+  const rangeEl = $('#task-manual-progress');
+  rangeEl.value = String(manualVal);
+  $('#manual-progress-val').textContent = `${manualVal}%`;
+  updateRangeProgressFallback(rangeEl);
+  $('#manual-progress-row').hidden = mode !== 'manual';
+
+  state.editingSteps = task ? task.steps.map((s) => ({ ...s })) : [];
+  const rerenderSteps = () => renderStepEditorList($('#task-steps-editor'), state.editingSteps, rerenderSteps);
+  rerenderSteps();
+
+  const logsSection = $('#task-logs-section');
+  const logsList = $('#task-logs-list');
+  if (task && task.logs && task.logs.length > 0) {
+    logsSection.hidden = false;
+    logsList.innerHTML = [...task.logs]
+      .reverse()
+      .map((lg) => `<li><span class="log-time tabular">${escapeHtml(formatShortDateTime(lg.at))}</span><span>${escapeHtml(lg.note)}</span></li>`)
+      .join('');
+  } else {
+    logsSection.hidden = true;
+    logsList.innerHTML = '';
+  }
+
+  $('#btn-delete-task').hidden = !isEdit;
+  dlg.showModal();
+}
+
+async function handleTaskFormSubmit(e) {
+  e.preventDefault();
+  const id = $('#task-id').value.trim();
+  const title = $('#task-title').value.trim();
+  if (!title) {
+    showToast('请填写任务标题', 'error');
+    return;
+  }
+
+  const snapshot = structuredClone(state.tasks);
+  const now = new Date().toISOString();
+  const mode = $('input[name="progressMode"]:checked')?.value || 'auto';
+  const logNote = $('#task-append-log').value.trim();
+  const cleanSteps = state.editingSteps.filter((s) => s.title.trim()).map(normalizeStep).filter(Boolean);
+
+  if (id) {
+    const idx = state.tasks.findIndex((t) => t.id === id);
+    if (idx === -1) return;
+    const prev = state.tasks[idx];
+    const nextLogs = [...prev.logs];
+    if (logNote) nextLogs.push(normalizeLog({ note: logNote, source: 'manual', at: now }));
+    state.tasks[idx] = normalizeTask({
+      ...prev,
+      title,
+      category: $('#task-category').value.trim() || '默认',
+      priority: $('#task-priority').value,
+      status: $('#task-status').value,
+      lastCheckpoint: $('#task-checkpoint').value.trim(),
+      nextAction: $('#task-next-action').value.trim(),
+      blocker: $('#task-blocker').value.trim(),
+      progressMode: mode,
+      manualProgress: Number($('#task-manual-progress').value) || 0,
+      steps: cleanSteps,
+      logs: nextLogs,
+      updatedAt: now,
+    });
+  } else {
+    const created = normalizeTask({
+      id: makeId('tsk'),
+      title,
+      category: $('#task-category').value.trim() || '默认',
+      priority: $('#task-priority').value,
+      status: $('#task-status').value,
+      lastCheckpoint: $('#task-checkpoint').value.trim(),
+      nextAction: $('#task-next-action').value.trim(),
+      blocker: $('#task-blocker').value.trim(),
+      progressMode: mode,
+      manualProgress: Number($('#task-manual-progress').value) || 0,
+      steps: cleanSteps,
+      logs: [{ id: makeId('log'), at: now, note: logNote || '手动创建任务', source: 'manual' }],
+      createdAt: now,
+      updatedAt: now,
+    });
+    state.tasks.unshift(created);
+    state.expandedTaskIds.add(created.id);
+  }
+
+  renderAll();
+  try {
+    await enqueuePush();
+    $('#dialog-task').close('saved');
+    showToast(id ? '任务已保存并同步' : '新任务已创建并同步', 'success');
+  } catch (err) {
+    if (!err.isConflict) {
+      state.tasks = snapshot;
+      setSaveBadge('同步失败');
+      renderAll();
+    }
+    showToast(err.message, 'error');
+  }
+}
+
+async function handleDeleteCurrentTask() {
+  const id = $('#task-id').value.trim();
+  if (!id) return;
+  const task = state.tasks.find((t) => t.id === id);
+  const ok = await askConfirm('确认删除这个任务？', `「${task?.title || '该任务'}」将从云端加密库永久移除，无法撤销。`);
+  if (!ok) return;
+
+  const snapshot = structuredClone(state.tasks);
+  state.tasks = state.tasks.filter((t) => t.id !== id);
+  state.expandedTaskIds.delete(id);
+  renderAll();
+
+  try {
+    await enqueuePush();
+    $('#dialog-task').close('deleted');
+    showToast('任务已删除并同步', 'success');
+  } catch (err) {
+    if (!err.isConflict) {
+      state.tasks = snapshot;
+      setSaveBadge('同步失败');
+      renderAll();
+    }
+    showToast(err.message, 'error');
+  }
+}
+
+/* =========================================================
+   Dialog 2: AI Breakdown (Direct Browser OpenAI Call)
+   ========================================================= */
+function openBreakdownDialog() {
+  $('#breakdown-goal').value = '';
+  $('#breakdown-context').value = '';
+  $('#breakdown-category').value = '';
+  $('#breakdown-status').textContent = '';
+  $('#breakdown-status').className = 'hint-text';
+  $('#breakdown-preview').hidden = true;
+  $('#btn-save-breakdown').disabled = true;
+  state.breakdownSteps = [];
+  state.breakdownReady = false;
+  $('#dialog-ai-breakdown').showModal();
+}
+
+async function runBreakdown() {
+  const goal = $('#breakdown-goal').value.trim();
+  if (!goal) {
+    showToast('先写一句你想拆解的目标吧', 'error');
+    return;
+  }
+
+  const btn = $('#btn-run-breakdown');
+  const statusEl = $('#breakdown-status');
+  btn.disabled = true;
+  statusEl.className = 'hint-text';
+  statusEl.textContent = 'AI 正在拆解步骤...';
+
+  const context = $('#breakdown-context').value.trim();
+  const category = $('#breakdown-category').value.trim();
+  const systemPrompt = [
+    '你是个人任务中控台的规划助手，擅长把模糊目标拆成可执行的小步骤，并明确“当前断点”与“下一步最小动作”。',
+    '必须只输出一个合法 JSON 对象，不要包含任何 Markdown 代码块以外的解释。',
+    'JSON 字段要求：',
+    '{',
+    '  "title": "简明扼要的任务标题（中文，不超过24字）",',
+    '  "category": "简短分类标签（如 工作 / 个人项目 / 学习 / 生活）",',
+    '  "priority": "high | medium | low",',
+    '  "lastCheckpoint": "如果用户已经做了一部分，总结做到哪一步；如果尚未开始，写：尚未开始，待启动第一步",',
+    '  "nextAction": "现在就可以立刻动手的下一步最小具体动作（15-30分钟内可完成）",',
+    '  "steps": [ { "title": "具体可勾选的步骤描述" } ]',
+    '}',
+  ].join('\n');
+
+  const userParts = [`任务目标：${goal}`];
+  if (category) userParts.push(`期望分类：${category}`);
+  if (context) userParts.push(`当前已做进展或补充背景：${context}`);
+
+  try {
+    const result = await callOpenAIChat({
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userParts.join('\n') },
+      ],
+      jsonMode: true,
+      maxTokens: 1200,
+      temperature: 0.3,
+    });
+    const parsed = extractJsonObject(result.content);
+    const rawSteps = Array.isArray(parsed?.steps) ? parsed.steps : [];
+    const steps = rawSteps
+      .map((s) => (typeof s === 'string' ? { title: s.trim(), done: false } : { title: String(s?.title ?? '').trim(), done: false }))
+      .filter((s) => s.title)
+      .slice(0, 10);
+    if (steps.length === 0) throw new Error('AI 未生成有效步骤，请补充背景后重试');
+
+    $('#bp-title').value = String(parsed?.title ?? goal).trim().slice(0, 60) || goal.slice(0, 60);
+    $('#bp-category').value = String(parsed?.category ?? (category || '默认')).trim() || '默认';
+    $('#bp-priority').value = VALID_PRIORITIES.has(parsed?.priority) ? parsed.priority : 'medium';
+    $('#bp-checkpoint').value = String(parsed?.lastCheckpoint ?? '尚未开始，已拆解执行清单').trim();
+    $('#bp-next').value = String(parsed?.nextAction ?? steps[0].title).trim();
+    state.breakdownSteps = steps;
+    state.breakdownReady = true;
+
+    const rerender = () => renderStepEditorList($('#bp-steps-list'), state.breakdownSteps, rerender);
+    rerender();
+
+    $('#breakdown-preview').hidden = false;
+    $('#btn-save-breakdown').disabled = false;
+    statusEl.className = 'hint-text is-ok';
+    statusEl.textContent = `已生成 ${steps.length} 个步骤（模型：${result.model}）`;
+  } catch (err) {
+    statusEl.className = 'hint-text is-error';
+    statusEl.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function saveBreakdownTask() {
+  if (!state.breakdownReady) return;
+  const title = $('#bp-title').value.trim();
+  if (!title) {
+    showToast('任务标题不能为空', 'error');
+    return;
+  }
+  const steps = state.breakdownSteps.filter((s) => s.title.trim()).map(normalizeStep).filter(Boolean);
+  const btn = $('#btn-save-breakdown');
+  btn.disabled = true;
+
+  const snapshot = structuredClone(state.tasks);
+  const now = new Date().toISOString();
+  const created = normalizeTask({
+    id: makeId('tsk'),
+    title,
+    category: $('#bp-category').value.trim() || '默认',
+    priority: $('#bp-priority').value,
+    status: 'active',
+    lastCheckpoint: $('#bp-checkpoint').value.trim(),
+    nextAction: $('#bp-next').value.trim(),
+    steps,
+    logs: [{ id: makeId('log'), at: now, note: `通过 AI 拆解创建，共 ${steps.length} 个子步骤`, source: 'ai' }],
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  state.tasks.unshift(created);
+  state.expandedTaskIds.add(created.id);
+  renderAll();
+
+  try {
+    await enqueuePush();
+    $('#dialog-ai-breakdown').close('saved');
+    showToast('拆解任务已同步到云端', 'success');
+  } catch (err) {
+    if (!err.isConflict) {
+      state.tasks = snapshot;
+      setSaveBadge('同步失败');
+      renderAll();
+    }
+    showToast(err.message, 'error');
+    btn.disabled = false;
+  }
+}
+
+/* =========================================================
+   Dialog 3: AI Casual Progress Update
+   ========================================================= */
+function openUpdateDialog(preselectTaskId = '') {
+  const sel = $('#update-target-task');
+  const candidates = state.tasks.filter((t) => t.status !== 'archived');
+  sel.innerHTML = [
+    '<option value="">自动识别匹配的任务</option>',
+    ...candidates.map(
+      (t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.title)}（${escapeHtml(STATUS_LABELS[t.status] || t.status)}）</option>`
+    ),
+  ].join('');
+  sel.value = preselectTaskId || '';
+
+  $('#update-note').value = '';
+  $('#update-status').textContent = '';
+  $('#update-status').className = 'hint-text';
+  $('#update-preview').hidden = true;
+  $('#update-changes-list').innerHTML = '';
+  $('#btn-apply-update').disabled = true;
+  state.pendingUpdateChanges = [];
+  $('#dialog-ai-update').showModal();
+}
+
+async function runAiProgressUpdate() {
+  const note = $('#update-note').value.trim();
+  if (!note) {
+    showToast('先写一段进度碎碎念吧', 'error');
+    return;
+  }
+
+  const targetTaskId = $('#update-target-task').value || '';
+  let candidateTasks = state.tasks.filter((t) => t.status !== 'archived');
+  if (targetTaskId) {
+    candidateTasks = candidateTasks.filter((t) => t.id === targetTaskId);
+  } else {
+    const nonDone = candidateTasks.filter((t) => t.status !== 'done');
+    if (nonDone.length > 0) candidateTasks = nonDone;
+  }
+  if (candidateTasks.length === 0) {
+    showToast('没有可匹配更新的任务，请先新建任务', 'error');
+    return;
+  }
+
+  const btn = $('#btn-run-update');
+  const statusEl = $('#update-status');
+  btn.disabled = true;
+  statusEl.className = 'hint-text';
+  statusEl.textContent = 'AI 正在对照任务清单解析变更...';
+
+  const compactTasks = candidateTasks.map((t) => ({
+    id: t.id,
+    title: t.title,
+    category: t.category,
+    status: t.status,
+    lastCheckpoint: t.lastCheckpoint,
+    nextAction: t.nextAction,
+    blocker: t.blocker,
+    steps: t.steps.map((s) => ({ id: s.id, title: s.title, done: s.done })),
+  }));
+
+  const systemPrompt = [
+    '你是个人任务中控台的进度同步助手。用户会口述或粘贴一段随手写的进度更新（碎碎念）。',
+    '你需要对照任务列表，识别这次更新对应哪个（或哪些）任务，并精准生成状态变更建议。',
+    '严格规则：',
+    '1. 只能使用任务列表里真实存在的 taskId 和 step.id，绝对不要编造 ID。',
+    '2. 只有当用户的描述明确表明某一步已完成时，才把它的 id 放进 completedStepIds；只有明确说某一步没完成/需要重做时，才放进 uncompletedStepIds。',
+    '3. 如果用户提到了原清单里没有的新增子步骤，可以放到 newSteps（字符串数组）。',
+    '4. 必须更新 lastCheckpoint 和 nextAction。',
+    '5. 若卡住则 status 设为 "blocked" 并写清 blocker；全部做完设为 "done" 并置空 blocker；恢复推进设为 "active"；不改状态可省略 status。',
+    '6. 只输出一个合法 JSON 对象：{"summary":"...","changes":[{"taskId":"...","matchedReason":"...","completedStepIds":[],"uncompletedStepIds":[],"newSteps":[],"status":"","lastCheckpoint":"...","nextAction":"...","blocker":"","logNote":"..."}]}',
+  ].join('\n');
+
+  try {
+    const result = await callOpenAIChat({
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: `当前任务列表：\n${JSON.stringify(compactTasks, null, 2)}\n\n用户最新进度描述：\n${note}` },
+      ],
+      jsonMode: true,
+      maxTokens: 1600,
+      temperature: 0.2,
+    });
+
+    const parsed = extractJsonObject(result.content);
+    const taskMap = new Map(candidateTasks.map((t) => [t.id, t]));
+    const rawChanges = Array.isArray(parsed?.changes) ? parsed.changes : [];
+
+    const validatedChanges = [];
+    for (const ch of rawChanges) {
+      const realTask = taskMap.get(ch?.taskId);
+      if (!realTask) continue;
+      const stepIdSet = new Set(realTask.steps.map((s) => s.id));
+      const completedStepIds = Array.isArray(ch.completedStepIds)
+        ? [...new Set(ch.completedStepIds.filter((id) => stepIdSet.has(id)))]
+        : [];
+      const uncompletedStepIds = Array.isArray(ch.uncompletedStepIds)
+        ? [...new Set(ch.uncompletedStepIds.filter((id) => stepIdSet.has(id) && !completedStepIds.includes(id)))]
+        : [];
+      const newSteps = Array.isArray(ch.newSteps)
+        ? ch.newSteps.map((s) => String(s ?? '').trim()).filter(Boolean).slice(0, 6)
+        : [];
+      const status = VALID_STATUSES.has(ch.status) ? ch.status : null;
+
+      validatedChanges.push({
+        taskId: realTask.id,
+        taskTitle: realTask.title,
+        matchedReason: String(ch.matchedReason ?? '').trim(),
+        completedStepIds,
+        uncompletedStepIds,
+        newSteps,
+        status,
+        lastCheckpoint: String(ch.lastCheckpoint ?? realTask.lastCheckpoint).trim(),
+        nextAction: String(ch.nextAction ?? realTask.nextAction).trim(),
+        blocker: typeof ch.blocker === 'string' ? ch.blocker.trim() : realTask.blocker,
+        logNote: String(ch.logNote ?? note).trim().slice(0, 200),
+        selected: true,
+      });
+    }
+
+    state.pendingUpdateChanges = validatedChanges;
+    $('#update-summary-text').textContent = String(parsed?.summary ?? '变更预览').trim();
+    const listEl = $('#update-changes-list');
+
+    if (validatedChanges.length === 0) {
+      listEl.innerHTML = '<div class="hint-text">AI 没有在现有任务里找到明确匹配项。你可以先在上方下拉框手动指定目标任务后重试。</div>';
+      $('#btn-apply-update').disabled = true;
+    } else {
+      listEl.innerHTML = validatedChanges
+        .map((ch, idx) => {
+          const task = state.tasks.find((t) => t.id === ch.taskId);
+          const stepTitleById = (sid) => task?.steps.find((s) => s.id === sid)?.title || sid;
+          const lines = [];
+          if (ch.matchedReason) lines.push(`<div>匹配依据：${escapeHtml(ch.matchedReason)}</div>`);
+          if (ch.completedStepIds.length > 0) {
+            lines.push(`<div class="diff-pill-done">✓ 将勾选完成：${ch.completedStepIds.map((id) => escapeHtml(stepTitleById(id))).join('、')}</div>`);
+          }
+          if (ch.uncompletedStepIds.length > 0) {
+            lines.push(`<div class="diff-pill-warn">↺ 取消完成：${ch.uncompletedStepIds.map((id) => escapeHtml(stepTitleById(id))).join('、')}</div>`);
+          }
+          if (ch.newSteps.length > 0) {
+            lines.push(`<div class="diff-pill-new">+ 新增步骤：${ch.newSteps.map((s) => escapeHtml(s)).join('、')}</div>`);
+          }
+          if (ch.status) lines.push(`<div>状态更新：<strong>${escapeHtml(STATUS_LABELS[ch.status] || ch.status)}</strong></div>`);
+          if (ch.lastCheckpoint) lines.push(`<div>上次停在：<strong>${escapeHtml(ch.lastCheckpoint)}</strong></div>`);
+          if (ch.nextAction) lines.push(`<div>下一步：<strong>${escapeHtml(ch.nextAction)}</strong></div>`);
+          if (ch.blocker) lines.push(`<div class="diff-pill-warn">卡点：${escapeHtml(ch.blocker)}</div>`);
+
+          return `
+            <div class="diff-card">
+              <div class="diff-card-head">
+                <label class="diff-card-toggle">
+                  <input type="checkbox" data-change-idx="${idx}" checked>
+                  <span>${escapeHtml(ch.taskTitle)}</span>
+                </label>
+              </div>
+              <div class="diff-lines">${lines.join('')}</div>
+            </div>
+          `;
+        })
+        .join('');
+      $('#btn-apply-update').disabled = false;
+    }
+
+    $('#update-preview').hidden = false;
+    statusEl.className = 'hint-text is-ok';
+    statusEl.textContent = validatedChanges.length > 0 ? `识别到 ${validatedChanges.length} 个任务变更，请核对后应用` : '未匹配到任务';
+  } catch (err) {
+    statusEl.className = 'hint-text is-error';
+    statusEl.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function applyAiProgressUpdates() {
+  const chosen = state.pendingUpdateChanges.filter((c) => c.selected);
+  if (chosen.length === 0) {
+    showToast('请至少勾选一条要应用的变更', 'error');
+    return;
+  }
+
+  const btn = $('#btn-apply-update');
+  btn.disabled = true;
+  const snapshot = structuredClone(state.tasks);
+  const now = new Date().toISOString();
+
+  for (const ch of chosen) {
+    const idx = state.tasks.findIndex((t) => t.id === ch.taskId);
+    if (idx === -1) continue;
+    const task = state.tasks[idx];
+    const completedSet = new Set(ch.completedStepIds || []);
+    const uncompletedSet = new Set(ch.uncompletedStepIds || []);
+
+    const nextSteps = task.steps.map((s) => {
+      if (completedSet.has(s.id)) return { ...s, done: true };
+      if (uncompletedSet.has(s.id)) return { ...s, done: false };
+      return s;
+    });
+    for (const title of ch.newSteps || []) {
+      nextSteps.push(normalizeStep({ title, done: false }));
+    }
+
+    task.steps = nextSteps.filter(Boolean);
+    task.lastCheckpoint = ch.lastCheckpoint;
+    task.nextAction = ch.nextAction;
+    task.blocker = ch.blocker;
+    if (ch.status) task.status = ch.status;
+    task.updatedAt = now;
+    task.logs = [...task.logs, normalizeLog({
+      note: ch.logNote || '通过碎碎念自动更新进度',
+      source: 'ai',
+      at: now,
+    })].filter(Boolean).slice(-50);
+    state.expandedTaskIds.add(task.id);
+  }
+
+  renderAll();
+  try {
+    await enqueuePush();
+    $('#dialog-ai-update').close('applied');
+    showToast(`已成功更新并同步 ${chosen.length} 个任务`, 'success');
+  } catch (err) {
+    if (!err.isConflict) {
+      state.tasks = snapshot;
+      setSaveBadge('同步失败');
+      renderAll();
+    }
+    showToast(err.message, 'error');
+    btn.disabled = false;
+  }
+}
+
+/* =========================================================
+   AI Resume Briefing
+   ========================================================= */
+async function generateBriefing() {
+  const btn = $('#btn-generate-briefing');
+  btn.disabled = true;
+  const origText = btn.textContent;
+  btn.textContent = '分析中...';
+
+  try {
+    const openTasks = state.tasks.filter((t) => t.status !== 'archived' && t.status !== 'done');
+    if (openTasks.length === 0) {
+      state.briefing = {
+        generatedAt: new Date().toISOString(),
+        headline: '当前没有未完成任务，可以先用「AI 拆解」开启新目标。',
+        topActions: [],
+        blockers: [],
+      };
+      renderBriefing();
+      await enqueuePush();
+      showToast('续做简报已同步', 'success');
+      return;
+    }
+
+    const summaryInput = openTasks.map((t) => ({
+      id: t.id,
+      title: t.title,
+      category: t.category,
+      status: t.status,
+      priority: t.priority,
+      progressPercent: computeProgress(t),
+      doneSteps: t.steps.filter((s) => s.done).length,
+      totalSteps: t.steps.length,
+      lastCheckpoint: t.lastCheckpoint,
+      nextAction: t.nextAction,
+      blocker: t.blocker,
+      daysSinceUpdated: daysSince(t.updatedAt),
+    }));
+
+    const systemPrompt = [
+      '你是用户的私人任务副驾驶。用户任务较多时容易忘记“上次做到哪一步”，打开中控台时需要你一眼帮他接上上下文。',
+      '请根据未完成任务的优先级、进度、停滞天数和卡点，生成一份简洁锐利的「断点续做简报」。',
+      '严格使用任务列表里真实存在的 taskId，只输出一个合法 JSON 对象：',
+      '{"headline":"...","topActions":[{"taskId":"...","taskTitle":"...","reason":"...","nextMicroStep":"...","estimatedMinutes":15}],"blockers":[{"taskId":"...","taskTitle":"...","issue":"...","suggestion":"..."}]}',
+    ].join('\n');
+
+    const result = await callOpenAIChat({
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: `未完成任务数据：\n${JSON.stringify(summaryInput, null, 2)}` },
+      ],
+      jsonMode: true,
+      maxTokens: 1400,
+      temperature: 0.3,
+    });
+
+    const parsed = extractJsonObject(result.content);
+    const taskMap = new Map(openTasks.map((t) => [t.id, t]));
+
+    const topActions = Array.isArray(parsed?.topActions)
+      ? parsed.topActions
+          .filter((item) => taskMap.has(item?.taskId))
+          .slice(0, 3)
+          .map((item) => {
+            const real = taskMap.get(item.taskId);
+            const mins = Number(item.estimatedMinutes);
+            return {
+              taskId: real.id,
+              taskTitle: real.title,
+              reason: String(item.reason ?? '').trim(),
+              nextMicroStep: String(item.nextMicroStep ?? real.nextAction ?? '打开任务查看当前步骤').trim(),
+              estimatedMinutes: Number.isFinite(mins) && mins > 0 ? Math.min(240, Math.round(mins)) : 15,
+            };
+          })
+      : [];
+
+    const blockers = Array.isArray(parsed?.blockers)
+      ? parsed.blockers
+          .filter((item) => taskMap.has(item?.taskId))
+          .slice(0, 5)
+          .map((item) => {
+            const real = taskMap.get(item.taskId);
+            return {
+              taskId: real.id,
+              taskTitle: real.title,
+              issue: String(item.issue ?? real.blocker ?? '任务停滞').trim(),
+              suggestion: String(item.suggestion ?? '').trim(),
+            };
+          })
+      : [];
+
+    state.briefing = {
+      generatedAt: new Date().toISOString(),
+      model: result.model,
+      headline: String(parsed?.headline ?? '已为你梳理当前最值得接续的任务').trim(),
+      topActions,
+      blockers,
+    };
+
+    $('#briefing-body').hidden = false;
+    $('#btn-toggle-briefing').textContent = '收起';
+    $('#btn-toggle-briefing').setAttribute('aria-expanded', 'true');
+    renderBriefing();
+    await enqueuePush();
+    showToast('续做简报已更新并同步到云端', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origText;
+  }
+}
+
+/* =========================================================
+   Dialog 4: Settings, Multi-Device Sync & Backup
+   ========================================================= */
+function openSettingsDialog() {
+  $('#cfg-base-url').value = state.apiConfig.baseUrl || DEFAULT_BASE_URL;
+  $('#cfg-model').value = state.apiConfig.model || DEFAULT_MODEL;
+  $('#cfg-api-key').value = '';
+  $('#cfg-api-key').type = 'password';
+  $('#btn-toggle-key-vis').textContent = '显示';
+  $('#cfg-test-result').textContent = '';
+  $('#cfg-test-result').className = 'hint-text';
+
+  const badge = $('#cfg-key-badge');
+  badge.textContent = state.apiConfig.apiKey ? `已加密同步 (${maskApiKey(state.apiConfig.apiKey)})` : '';
+
+  updateSyncMetaText();
+  syncThemeSettingsUI();
+  $('#dialog-settings').showModal();
+}
+
+async function saveSettings(e) {
+  e.preventDefault();
+  const baseUrl = $('#cfg-base-url').value.trim();
+  const model = $('#cfg-model').value.trim();
+  const inputKey = $('#cfg-api-key').value.trim();
+  const statusEl = $('#cfg-test-result');
+
+  try {
+    normalizeChatUrl(baseUrl);
+    const snapshot = { ...state.apiConfig };
+    state.apiConfig = {
+      baseUrl,
+      model: model || DEFAULT_MODEL,
+      apiKey: inputKey || state.apiConfig.apiKey,
+    };
+    try {
+      await enqueuePush();
+    } catch (err) {
+      if (!err.isConflict) state.apiConfig = snapshot;
+      throw err;
+    }
+    $('#cfg-api-key').value = '';
+    $('#cfg-key-badge').textContent = state.apiConfig.apiKey ? `已加密同步 (${maskApiKey(state.apiConfig.apiKey)})` : '';
+    renderApiStatus();
+    statusEl.className = 'hint-text is-ok';
+    statusEl.textContent = '已端到端加密并同步到云端';
+    showToast('API 设置已同步到所有设备', 'success');
+  } catch (err) {
+    statusEl.className = 'hint-text is-error';
+    statusEl.textContent = err.message;
+  }
+}
+
+async function testApiConnection() {
+  const btn = $('#btn-test-api');
+  const statusEl = $('#cfg-test-result');
+  const baseUrl = $('#cfg-base-url').value.trim();
+  const model = $('#cfg-model').value.trim() || DEFAULT_MODEL;
+  const inputKey = $('#cfg-api-key').value.trim();
+  const effectiveKey = inputKey || state.apiConfig.apiKey;
+
+  btn.disabled = true;
+  statusEl.className = 'hint-text';
+  statusEl.textContent = '正在直连接口测试...';
+
+  try {
+    const res = await callOpenAIChat({
+      messages: [
+        { role: 'system', content: 'You are a connectivity probe.' },
+        { role: 'user', content: 'Reply with OK' },
+      ],
+      jsonMode: false,
+      maxTokens: 16,
+      temperature: 0,
+      overrideCfg: { baseUrl, model, apiKey: effectiveKey },
+    });
+    state.apiConfig = { baseUrl, model, apiKey: effectiveKey };
+    await enqueuePush();
+    $('#cfg-api-key').value = '';
+    $('#cfg-key-badge').textContent = state.apiConfig.apiKey ? `已加密同步 (${maskApiKey(state.apiConfig.apiKey)})` : '';
+    renderApiStatus();
+
+    statusEl.className = 'hint-text is-ok';
+    statusEl.textContent = `连接成功 · 模型 ${res.model} (${res.latencyMs}ms)`;
+  } catch (err) {
+    statusEl.className = 'hint-text is-error';
+    statusEl.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function copyUnlockLink() {
+  if (!state.vaultToken) return;
+  const link = `${location.origin}${location.pathname}#k=${state.vaultToken}`;
+  try {
+    await navigator.clipboard.writeText(link);
+    showToast('已复制专属解锁链接！可发给自己手机打开，请勿发给他人', 'success');
+  } catch {
+    showToast('复制失败，请确认浏览器允许访问剪贴板', 'error');
+  }
+}
+
+async function lockAndClearDevice() {
+  const ok = await askConfirm('锁定并清除本机密钥？', '这只会清除当前浏览器记住的解锁密钥，不会删除云端任务数据。下次打开需重新粘贴专属链接。');
+  if (!ok) return;
+  try { localStorage.removeItem(VAULT_STORAGE_KEY); } catch {}
+  try { sessionStorage.removeItem(VAULT_STORAGE_KEY); } catch {}
+  state.unlocked = false;
+  state.vaultToken = '';
+  state.vaultSlot = '';
+  state.cryptoKey = null;
+  state.tasks = [];
+  state.briefing = null;
+  state.apiConfig = { baseUrl: DEFAULT_BASE_URL, apiKey: '', model: DEFAULT_MODEL };
+  $('#dialog-settings').close('locked');
+  $('#app-view').hidden = true;
+  $('#unlock-view').hidden = false;
+  $('#unlock-input').value = '';
+  $('#unlock-status').textContent = '已锁定并清除本机密钥。';
+  $('#unlock-status').className = 'hint-text';
+}
+
+function exportJsonBackup() {
+  const payload = {
+    version: 1,
+    briefing: state.briefing,
+    tasks: state.tasks,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `task-hub-cloud-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+async function handleImportJson(e) {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+
+  try {
+    const parsed = JSON.parse(await file.text());
+    const rawTasks = Array.isArray(parsed) ? parsed : parsed?.tasks;
+    if (!Array.isArray(rawTasks)) throw new Error('JSON 文件中缺少 tasks 数组');
+
+    const ok = await askConfirm('确认导入备份到云端？', `将用文件中的 ${rawTasks.length} 个任务替换当前云端数据，建议先导出备份。`);
+    if (!ok) return;
+
+    const snapshot = { tasks: structuredClone(state.tasks), briefing: structuredClone(state.briefing) };
+    state.tasks = rawTasks.map(normalizeTask);
+    state.briefing = parsed?.briefing && typeof parsed.briefing === 'object' ? parsed.briefing : null;
+    renderAll();
+
+    try {
+      await enqueuePush();
+    } catch (err) {
+      if (!err.isConflict) {
+        state.tasks = snapshot.tasks;
+        state.briefing = snapshot.briefing;
+        renderAll();
+      }
+      throw err;
+    }
+
+    $('#dialog-settings').close('imported');
+    showToast(`已成功导入并同步 ${state.tasks.length} 个任务`, 'success');
+  } catch (err) {
+    showToast(`导入失败：${err.message}`, 'error');
+  }
+}
+
+/* =========================================================
+   Unlock & Bootstrap Flow
+   ========================================================= */
+async function unlockWithToken(token, remember = true) {
+  const { slot, cryptoKey } = await deriveVaultCredentials(token);
+  state.vaultToken = token;
+  state.vaultSlot = slot;
+  state.cryptoKey = cryptoKey;
+
+  await pullCloud({ silent: false });
+
+  state.unlocked = true;
+  try {
+    if (remember) {
+      localStorage.setItem(VAULT_STORAGE_KEY, token);
+      sessionStorage.removeItem(VAULT_STORAGE_KEY);
+    } else {
+      sessionStorage.setItem(VAULT_STORAGE_KEY, token);
+      localStorage.removeItem(VAULT_STORAGE_KEY);
+    }
+  } catch {}
+
+  $('#unlock-view').hidden = true;
+  $('#app-view').hidden = false;
+  renderAll();
+}
+
+async function boot() {
+  const statusEl = $('#unlock-status');
+
+  const hashParams = new URLSearchParams(location.hash.slice(1));
+  const hashToken = hashParams.get('k') || '';
+  if (hashToken) {
+    try {
+      history.replaceState(null, '', location.pathname + location.search);
+    } catch {}
+    statusEl.textContent = '正在用链接密钥解密并拉取云端任务...';
+    statusEl.className = 'hint-text';
+    try {
+      await unlockWithToken(hashToken, true);
+      showToast('云端任务中控已解锁同步', 'success');
+      return;
+    } catch (err) {
+      statusEl.textContent = err.message;
+      statusEl.className = 'hint-text is-error';
+      return;
+    }
+  }
+
+  let saved = '';
+  let fromLocal = true;
+  try {
+    saved = localStorage.getItem(VAULT_STORAGE_KEY) || '';
+    if (!saved) {
+      saved = sessionStorage.getItem(VAULT_STORAGE_KEY) || '';
+      fromLocal = false;
+    }
+  } catch {}
+
+  if (saved) {
+    statusEl.textContent = '正在自动解锁云端加密库...';
+    try {
+      await unlockWithToken(saved, fromLocal);
+      return;
+    } catch (err) {
+      statusEl.textContent = `自动解锁失败：${err.message}`;
+      statusEl.className = 'hint-text is-error';
+    }
+  }
+}
+
+/* =========================================================
+   Event Binding
+   ========================================================= */
+function bindEvents() {
+  $('#form-unlock').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const raw = $('#unlock-input').value;
+    const remember = $('#unlock-remember').checked;
+    const statusEl = $('#unlock-status');
+    const btn = $('#btn-unlock-submit');
+
+    const token = extractTokenFromInput(raw);
+    if (!token) {
+      statusEl.textContent = '未识别到有效密钥，请粘贴完整解锁链接（含 #k=...）或 43 位密钥。';
+      statusEl.className = 'hint-text is-error';
+      return;
+    }
+
+    btn.disabled = true;
+    statusEl.textContent = '正在解锁并同步云端数据...';
+    statusEl.className = 'hint-text';
+
+    try {
+      await unlockWithToken(token, remember);
+      $('#unlock-input').value = '';
+      showToast('云端任务中控已解锁', 'success');
+    } catch (err) {
+      statusEl.textContent = err.message;
+      statusEl.className = 'hint-text is-error';
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('#btn-sync-now').addEventListener('click', async () => {
+    try {
+      await pullCloud({ silent: false });
+      showToast(`已同步至最新云端版本 v${state.rev}`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.unlocked) {
+      const now = Date.now();
+      if (now - state.lastVisibilityPullAt > 3000) {
+        state.lastVisibilityPullAt = now;
+        pullCloud({ silent: true }).catch(() => {});
+      }
+    }
+  });
+
+  $('#btn-theme-toggle').addEventListener('click', toggleTwoStateTheme);
+  $('#btn-open-breakdown').addEventListener('click', openBreakdownDialog);
+  $('#btn-open-update').addEventListener('click', () => openUpdateDialog(''));
+  $('#btn-open-settings').addEventListener('click', openSettingsDialog);
+  $('#btn-new-manual').addEventListener('click', () => openTaskDialog(null));
+  $('#btn-generate-briefing').addEventListener('click', generateBriefing);
+
+  $('#btn-toggle-briefing').addEventListener('click', () => {
+    const body = $('#briefing-body');
+    const btn = $('#btn-toggle-briefing');
+    body.hidden = !body.hidden;
+    btn.textContent = body.hidden ? '展开' : '收起';
+    btn.setAttribute('aria-expanded', String(!body.hidden));
+  });
+
+  $('#briefing-content').addEventListener('click', (e) => {
+    const target = e.target.closest('[data-jump-task]');
+    if (target) jumpToTask(target.dataset.jumpTask);
+  });
+
+  for (const btn of $$('.tab-btn')) {
+    btn.addEventListener('click', () => {
+      state.filterStatus = btn.dataset.status;
+      renderFilterCountsAndCategories();
+      renderTaskList();
+    });
+  }
+
+  $('#category-pills').addEventListener('click', (e) => {
+    const pill = e.target.closest('[data-category]');
+    if (!pill) return;
+    state.filterCategory = pill.dataset.category;
+    renderFilterCountsAndCategories();
+    renderTaskList();
+  });
+
+  $('#search-input').addEventListener('input', (e) => {
+    state.search = e.target.value;
+    renderTaskList();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!state.unlocked) return;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      $('#search-input').focus();
+      $('#search-input').select();
+      return;
+    }
+    if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const tag = document.activeElement?.tagName;
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && !document.querySelector('dialog[open]')) {
+        e.preventDefault();
+        $('#search-input').focus();
+      }
+    }
+  });
+
+  const taskListEl = $('#task-list');
+  taskListEl.addEventListener('click', (e) => {
+    const expandBtn = e.target.closest('[data-expand-task]');
+    if (expandBtn) {
+      const id = expandBtn.dataset.expandTask;
+      if (state.expandedTaskIds.has(id)) state.expandedTaskIds.delete(id);
+      else state.expandedTaskIds.add(id);
+      renderTaskList();
+      return;
+    }
+    const editBtn = e.target.closest('[data-edit-task]');
+    if (editBtn) return openTaskDialog(editBtn.dataset.editTask);
+
+    const aiUpdateBtn = e.target.closest('[data-ai-update-task]');
+    if (aiUpdateBtn) return openUpdateDialog(aiUpdateBtn.dataset.aiUpdateTask);
+
+    const completeBtn = e.target.closest('[data-complete-task]');
+    if (completeBtn) return quickSetStatus(completeBtn.dataset.completeTask, 'done');
+
+    const reopenBtn = e.target.closest('[data-reopen-task]');
+    if (reopenBtn) return quickSetStatus(reopenBtn.dataset.reopenTask, 'active');
+  });
+
+  taskListEl.addEventListener('change', (e) => {
+    const cb = e.target.closest('input[data-toggle-step]');
+    if (cb) toggleInlineStep(cb.dataset.taskId, cb.dataset.toggleStep, cb.checked);
+  });
+
+  $('#form-task').addEventListener('submit', handleTaskFormSubmit);
+  $('#btn-delete-task').addEventListener('click', handleDeleteCurrentTask);
+
+  for (const r of $$('input[name="progressMode"]')) {
+    r.addEventListener('change', () => {
+      $('#manual-progress-row').hidden = r.value !== 'manual' || !r.checked;
+    });
+  }
+
+  $('#task-manual-progress').addEventListener('input', (e) => {
+    $('#manual-progress-val').textContent = `${e.target.value}%`;
+    updateRangeProgressFallback(e.target);
+  });
+
+  const addEditStep = () => {
+    const input = $('#new-step-input');
+    const title = input.value.trim();
+    if (!title) return;
+    state.editingSteps.push({ title, done: false });
+    input.value = '';
+    const rerender = () => renderStepEditorList($('#task-steps-editor'), state.editingSteps, rerender);
+    rerender();
+    input.focus();
+  };
+  $('#btn-add-step').addEventListener('click', addEditStep);
+  $('#new-step-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addEditStep();
+    }
+  });
+
+  $('#btn-run-breakdown').addEventListener('click', runBreakdown);
+  $('#btn-save-breakdown').addEventListener('click', saveBreakdownTask);
+
+  const addBreakdownStep = () => {
+    const input = $('#bp-new-step');
+    const title = input.value.trim();
+    if (!title) return;
+    state.breakdownSteps.push({ title, done: false });
+    input.value = '';
+    const rerender = () => renderStepEditorList($('#bp-steps-list'), state.breakdownSteps, rerender);
+    rerender();
+    input.focus();
+  };
+  $('#bp-add-step').addEventListener('click', addBreakdownStep);
+  $('#bp-new-step').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addBreakdownStep();
+    }
+  });
+
+  $('#btn-run-update').addEventListener('click', runAiProgressUpdate);
+  $('#btn-apply-update').addEventListener('click', applyAiProgressUpdates);
+  $('#update-changes-list').addEventListener('change', (e) => {
+    const cb = e.target.closest('input[data-change-idx]');
+    if (!cb) return;
+    const idx = Number(cb.dataset.changeIdx);
+    if (state.pendingUpdateChanges[idx]) state.pendingUpdateChanges[idx].selected = cb.checked;
+    $('#btn-apply-update').disabled = !state.pendingUpdateChanges.some((c) => c.selected);
+  });
+
+  $('#form-settings').addEventListener('submit', saveSettings);
+  $('#btn-test-api').addEventListener('click', testApiConnection);
+  $('#btn-copy-unlock-link').addEventListener('click', copyUnlockLink);
+  $('#btn-lock-device').addEventListener('click', lockAndClearDevice);
+  $('#btn-export-json').addEventListener('click', exportJsonBackup);
+  $('#import-json-input').addEventListener('change', handleImportJson);
+
+  $('#btn-toggle-key-vis').addEventListener('click', () => {
+    const input = $('#cfg-api-key');
+    const isPwd = input.type === 'password';
+    input.type = isPwd ? 'text' : 'password';
+    $('#btn-toggle-key-vis').textContent = isPwd ? '隐藏' : '显示';
+  });
+
+  for (const btn of $$('[data-preset]')) {
+    btn.addEventListener('click', () => {
+      const preset = API_PRESETS[btn.dataset.preset];
+      if (!preset) return;
+      $('#cfg-base-url').value = preset.baseUrl;
+      $('#cfg-model').value = preset.model;
+    });
+  }
+
+  for (const r of $$('input[name="themeMode"]')) {
+    r.addEventListener('change', () => {
+      if (r.checked) setThemePreference(r.value);
+    });
+  }
+}
+
+setupDialogs();
+bindEvents();
+syncThemeSettingsUI();
+boot();
