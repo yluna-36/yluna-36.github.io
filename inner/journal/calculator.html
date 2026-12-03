@@ -1,0 +1,2265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'"><style>body:not(.ready){visibility:hidden}</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>每月存钱与收支推演看板（网页版）</title>
+  <meta name="robots" content="noindex, nofollow">
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --emerald: #059669;
+      --emerald-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --rose: #e11d48;
+      --rose-soft: #fff1f2;
+      --violet: #7c3aed;
+      --violet-soft: #f5f3ff;
+      --cyan: #0891b2;
+      --cyan-soft: #ecfeff;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.07);
+      --radius: 14px;
+      --radius-sm: 8px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0f19;
+        --surface: #111827;
+        --surface-alt: #1e293b;
+        --text: #f8fafc;
+        --text-muted: #94a3b8;
+        --border: #1e293b;
+        --primary: #3b82f6;
+        --primary-hover: #60a5fa;
+        --primary-soft: rgba(59, 130, 246, 0.15);
+        --emerald: #10b981;
+        --emerald-soft: rgba(16, 185, 129, 0.15);
+        --amber: #f59e0b;
+        --amber-soft: rgba(245, 158, 11, 0.15);
+        --rose: #f43f5e;
+        --rose-soft: rgba(244, 63, 94, 0.15);
+        --violet: #8b5cf6;
+        --violet-soft: rgba(139, 92, 246, 0.15);
+        --cyan: #06b6d4;
+        --cyan-soft: rgba(6, 182, 212, 0.15);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px 16px 64px;
+    }
+
+    .container {
+      max-width: 1220px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .header-title h1 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .badge-city {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .badge-save {
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--emerald-soft);
+      color: var(--emerald);
+    }
+
+    .header-subtitle {
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      background: var(--surface-alt);
+      border-color: var(--text-muted);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    /* Hero Summary Grid */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card.highlight {
+      background: linear-gradient(135deg, var(--emerald-soft), var(--surface));
+      border-color: var(--emerald);
+    }
+
+    .stat-card.highlight.negative {
+      background: linear-gradient(135deg, var(--rose-soft), var(--surface));
+      border-color: var(--rose);
+    }
+
+    .stat-label {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-weight: 500;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .stat-value {
+      font-size: 1.72rem;
+      font-weight: 800;
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .stat-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Suzhou Salary Calculator Banner */
+    .suzhou-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .suzhou-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .suzhou-header h2 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .suzhou-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .suzhou-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .sz-inputs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+    }
+
+    .sz-field {
+      background: var(--surface-alt);
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .sz-field label {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .sz-field-hint {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .sz-breakdown {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sz-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.83rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sz-row.total-row {
+      padding-top: 8px;
+      margin-top: 4px;
+      border-top: 1px dashed var(--border);
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    .sz-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+
+    .sz-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.82rem;
+    }
+
+    .sz-toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* Allocation Bar Card */
+    .bar-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .bar-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .bar-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .bar-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .stacked-bar {
+      height: 18px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      display: flex;
+      overflow: hidden;
+      gap: 2px;
+    }
+
+    .bar-seg {
+      height: 100%;
+      transition: width 0.25s ease;
+    }
+
+    /* Main Grid */
+    .modules-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 20px;
+    }
+
+    .col-6 {
+      grid-column: span 6;
+    }
+
+    .col-12 {
+      grid-column: span 12;
+    }
+
+    @media (max-width: 900px) {
+      .col-6 {
+        grid-column: span 12;
+      }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+
+    .panel-title-wrap h2 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-desc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .panel-total {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .panel-total-num {
+      font-size: 1.15rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .panel-total-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    /* Item Rows */
+    .item-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .item-row {
+      display: grid;
+      grid-template-columns: 26px 1.2fr 110px 100px 85px 28px;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--surface-alt);
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      transition: opacity 0.15s ease, border-color 0.15s ease;
+    }
+
+    .item-row.auto-row {
+      background: var(--emerald-soft);
+      border-color: rgba(16, 185, 129, 0.25);
+      grid-template-columns: 26px 1fr 130px;
+    }
+
+    .item-row.disabled {
+      opacity: 0.48;
+    }
+
+    .item-row:hover {
+      border-color: var(--border);
+    }
+
+    @media (max-width: 560px) {
+      .item-row {
+        grid-template-columns: 24px 1fr 90px 82px;
+      }
+      .item-eq {
+        display: none;
+      }
+    }
+
+    .input-text, .input-num, .input-select {
+      width: 100%;
+      padding: 6px 8px;
+      font-size: 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+    }
+
+    .input-num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    .input-text:focus, .input-num:focus, .input-select:focus {
+      outline: 2px solid var(--primary);
+      border-color: transparent;
+    }
+
+    /* Validation feedback after interaction */
+    input:user-invalid,
+    input.user-invalid-fallback {
+      border-color: #d93025;
+      background-color: #fce8e6;
+    }
+
+    .item-eq {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .btn-icon {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 1rem;
+      line-height: 1;
+      padding: 4px;
+      border-radius: 4px;
+    }
+
+    .btn-icon:hover {
+      color: var(--rose);
+      background: var(--rose-soft);
+    }
+
+    .panel-footer {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .quick-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag-btn {
+      font-size: 0.75rem;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px dashed var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tag-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    /* Flex Slider Row */
+    .flex-row {
+      padding: 10px 12px;
+      background: var(--surface-alt);
+      border-radius: var(--radius-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .flex-row.disabled {
+      opacity: 0.48;
+    }
+
+    .flex-top {
+      display: grid;
+      grid-template-columns: 26px 1fr 110px 95px 28px;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .flex-bottom {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-left: 34px;
+    }
+
+    .range-slider {
+      flex: 1;
+      accent-color: var(--amber);
+      cursor: pointer;
+      height: 6px;
+    }
+
+    .range-hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      min-width: 110px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Goal & Forecast Section */
+    .goal-grid {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 24px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 860px) {
+      .goal-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .goal-inputs {
+      background: var(--surface-alt);
+      padding: 16px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-group label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .milestone-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+    }
+
+    .milestone-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .milestone-box.target-box {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+    }
+
+    .m-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .m-val {
+      font-size: 1.35rem;
+      font-weight: 800;
+      margin: 6px 0 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .m-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .progress-wrap {
+      margin-top: 14px;
+      background: var(--surface-alt);
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+
+    .progress-bar-bg {
+      height: 10px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--primary);
+      transition: width 0.3s ease;
+    }
+
+    /* Dialog */
+    dialog {
+      margin: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--text);
+      padding: 24px;
+      max-width: 460px;
+      width: calc(100% - 32px);
+      box-shadow: var(--shadow-md);
+    }
+
+    dialog::backdrop {
+      background-color: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(2px);
+    }
+
+    .dialog-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .dialog-header h3 {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+
+    .form-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .rules-list {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .field-group:has(input:user-invalid) .rules-list {
+      color: #d93025;
+      font-weight: 600;
+    }
+
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    .checkbox-input {
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+      accent-color: var(--primary);
+    }
+    .payroll-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+
+    .payroll-scroll { overflow-x: auto; }
+    .payroll-table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+    .payroll-table th, .payroll-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .payroll-table th:first-child, .payroll-table th[scope="row"] { text-align: left; }
+    .payroll-table .payroll-net { color: var(--emerald); font-weight: 700; }
+    .payroll-entry { width: 105px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Top Header -->
+    <header class="header">
+      <div class="header-title">
+        <h1>
+          <span>💰 每月存钱与收支推演看板</span>
+          <span class="badge-city">📍 苏州 2026 五险一金/个税标准</span>
+          <span class="badge-save" id="saveStatus">云端手账</span>
+        </h1>
+        <p class="header-subtitle">个人预算与工资记录共用一份加密手账。仅工作日收入按年平均工作周估算，实计饭补见独立入口。</p>
+      </div>
+      <div class="toolbar">
+        <button class="btn btn-primary" type="button" id="openSubModalBtn">＋ 快速加会员/订阅</button>
+        <button class="btn" type="button" id="exportBtn">⬇ 导出备份 (.json)</button>
+        <button class="btn" type="button" id="importBtn">⬆ 导入备份</button>
+        <input type="file" id="importFileInput" accept=".json" style="display:none">
+        <button class="btn" type="button" id="resetBtn">↺ 恢复默认模板</button>
+      </div>
+    </header>
+
+    <!-- Summary Cards -->
+    <section class="summary-grid" aria-label="核心月度指标">
+      <div class="stat-card highlight" id="netSavingsCard">
+        <div class="stat-label">
+          <span>🎯 每月预计可存现金</span>
+          <span id="savingsRateBadge" style="font-weight:700;">0% 现金储蓄率</span>
+        </div>
+        <div class="stat-value" id="monthlyNetVal">¥0</div>
+        <div class="stat-sub" id="cashFlowSub">月度现金收入扣除日常支出与年度大额预留</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-label">
+          <span>📈 折算月均总可支配收入</span>
+          <span style="color:var(--emerald)">税后+公积金+年终</span>
+        </div>
+        <div class="stat-value" id="monthlyIncomeVal">¥0</div>
+        <div class="stat-sub" id="annualIncomeSub">预计全年总到手：¥0</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-label">
+          <span>🔒 固定硬支出 + 弹性日常</span>
+          <span style="color:var(--amber)">每月必花</span>
+        </div>
+        <div class="stat-value" id="monthlyRegularOutVal">¥0</div>
+        <div class="stat-sub" id="subOnlyHint">固定硬支出 ¥0 + 弹性日常 ¥0</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-label">
+          <span>🗓️ 年度大额支出（按月平摊）</span>
+          <span style="color:var(--violet)">隐形开销</span>
+        </div>
+        <div class="stat-value" id="monthlySinkingVal">¥0</div>
+        <div class="stat-sub" id="annualSinkingSub">全年大额预算合计：¥0 / 年</div>
+      </div>
+    </section>
+
+    <section class="suzhou-card" aria-label="上班与创业对比">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h2>上班与创业对比</h2>
+          <p class="panel-desc">两种情景共用按月到账的额外收入、日常支出和年度大额预留。创业月收入按输入金额直接计入现金，不扣个税和五险一金。</p>
+        </div>
+      </div>
+      <div class="field-group">
+        <label for="startupIncomeInput">创业每月到手收入（¥）</label>
+        <input id="startupIncomeInput" class="input-num" type="number" min="0" step="any" value="16000">
+      </div>
+      <div class="summary-grid">
+        <div class="stat-card">
+          <div class="stat-label">上班每月可存现金</div>
+          <div class="stat-value" id="employmentCashSavings">¥0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">创业每月可存现金</div>
+          <div class="stat-value" id="startupCashSavings">¥0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">创业相对上班的现金差额</div>
+          <div class="stat-value" id="startupMonthlyDifference">¥0</div>
+          <div class="stat-sub" id="startupAnnualDifference"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">雇佣公司每月支出</div>
+          <div class="stat-value" id="employerMonthlyCost">¥0</div>
+          <div class="stat-sub" id="employerCostBreakdown"></div>
+          <div class="stat-sub" id="employerAnnualCost"></div>
+          <div class="field-group">
+            <label for="employerContributionInput">公司缴费实付金额（¥/月，可选）</label>
+            <input id="employerContributionInput" class="input-num" type="number" min="0" step="any" placeholder="留空自动估算">
+            <div class="stat-sub">按苏州市区（非园区）估算，工伤暂按 0.2%，单位公积金按下方比例。</div>
+            <label for="employerHousingInput">公司承担的房租与物业费（¥/月）</label>
+            <input id="employerHousingInput" class="input-num" type="number" min="0" step="any" value="0">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Suzhou Gross-to-Net Salary Calculator -->
+    <section class="suzhou-card" aria-label="苏州税前月薪与五险一金计算器">
+      <div class="suzhou-header">
+        <div>
+          <h2>🏛️ 苏州税前薪资 → 税后到手 & 公积金精算器</h2>
+          <p class="panel-desc">已内置 2026 苏州最新标准：社保基数上下限 <strong>5,025 ~ 25,127元</strong>（个人养老8% + 医疗2% + 失业0.5% = <strong>10.5%</strong>）；公积金基数上下限 <strong>5,025 ~ 40,600元</strong>（5%~12%可选）。</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="sz-pill" style="background:var(--emerald-soft);color:var(--emerald);" id="szTakeHomeBadge">税后到手月薪：¥0</span>
+          <span class="sz-pill" style="background:var(--cyan-soft);color:var(--cyan);" id="szGjjPoolBadge">每月双边公积金：¥0</span>
+        </div>
+      </div>
+
+      <div class="suzhou-grid">
+        <div>
+          <div class="sz-inputs-grid">
+            <div class="sz-field">
+              <label for="szGrossInput">
+                <span>💰 税前月薪 (¥)</span>
+                <span style="color:var(--primary)">核心输入</span>
+              </label>
+              <input type="number" id="szGrossInput" class="input-num" min="0" step="500" value="18000">
+              <span class="sz-field-hint">含基本工资+固定岗位/绩效津贴</span>
+            </div>
+
+            <div class="sz-field">
+              <label for="szGjjRateInput">
+                <span>🏠 公积金个人/单位比例</span>
+                <span id="szGjjRateText">8% + 8%</span>
+              </label>
+              <select id="szGjjRateInput" class="input-select">
+                <option value="12">12% (顶格，园区/外企/国企常见)</option>
+                <option value="10">10% (较高福利)</option>
+                <option value="8" selected>8% (苏州主流标准)</option>
+                <option value="7">7%</option>
+                <option value="6">6%</option>
+                <option value="5">5% (最低标准)</option>
+              </select>
+              <span class="sz-field-hint">单位与个人按1:1等额缴存</span>
+            </div>
+
+            <div class="sz-field">
+              <label for="szBaseModeInput">
+                <span>📏 社保/公积金基数规则</span>
+              </label>
+              <select id="szBaseModeInput" class="input-select">
+                <option value="full" selected>按实际税前全额申报 (自动封顶保底)</option>
+                <option value="min">按苏州最低基数申报 (¥5,025)</option>
+                <option value="custom">自定义申报基数</option>
+              </select>
+              <span class="sz-field-hint" id="szBaseHintText">社保基数 18,000 | 公积金基数 18,000</span>
+            </div>
+
+            <div class="sz-field" id="szCustomBaseWrap" style="display:none;">
+              <label for="szCustomBaseInput">
+                <span>✏️ 自定义缴费基数 (¥)</span>
+              </label>
+              <input type="number" id="szCustomBaseInput" class="input-num" min="5025" max="40600" step="100" value="10000">
+              <span class="sz-field-hint">范围：5,025 ~ 40,600</span>
+            </div>
+
+            <div class="sz-field">
+              <label for="szSpecialDeductInput">
+                <span>🧾 个税专项附加扣除 (¥/月)</span>
+              </label>
+              <input type="number" id="szSpecialDeductInput" class="input-num" min="0" step="500" value="1500">
+              <span class="sz-field-hint">如：苏州租房1500、房贷1000、赡养老人等</span>
+            </div>
+
+            <div class="sz-field">
+              <label for="szBonusMonthsInput">
+                <span>🎁 年终奖月数 / 固定金额</span>
+              </label>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                <input type="number" id="szBonusMonthsInput" class="input-num" min="0" max="24" step="0.5" value="2" title="年终奖发几个月工资">
+                <input type="number" id="szBonusGrossInput" class="input-num" min="0" step="1000" value="36000" title="税前年终奖总额">
+              </div>
+              <span class="sz-field-hint">左：发几个月 | 右：税前年终总额(单独计税)</span>
+            </div>
+          </div>
+
+          <div class="sz-toggles">
+            <label class="sz-toggle-label">
+              <input type="checkbox" class="checkbox-input" id="szCountGjjCheck" checked>
+              <span><strong>把公积金算进每月存钱/收入池</strong>（苏州租房可提、买房还贷直接抵扣）</span>
+            </label>
+            <label class="sz-toggle-label">
+              <input type="radio" name="szGjjScope" value="both" checked id="szGjjBothRadio">
+              <span>算双边公积金 (个人+单位 <strong id="szBothValText">¥2,880</strong>/月)</span>
+            </label>
+            <label class="sz-toggle-label">
+              <input type="radio" name="szGjjScope" value="personal" id="szGjjPersonalRadio">
+              <span>仅算单边个人部分 (<strong id="szPersonalValText">¥1,440</strong>/月)</span>
+            </label>
+            <label class="sz-toggle-label">
+              <input type="checkbox" class="checkbox-input" id="szCountBonusCheck" checked>
+              <span><strong>计入税后年终奖平摊</strong></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Right side Breakdown -->
+        <div class="sz-breakdown">
+          <div style="font-size:0.84rem;font-weight:700;margin-bottom:2px;color:var(--primary);">📋 苏州每月工资条拆解明细（年均口径）</div>
+          <div class="sz-row">
+            <span>税前月薪</span>
+            <strong id="bdGross">¥18,000</strong>
+          </div>
+          <div class="sz-row" style="color:var(--rose)">
+            <span>- 个人社保医保（10.5% + 医疗共济 ¥5）</span>
+            <span id="bdSocial">- ¥1,890</span>
+          </div>
+          <div class="sz-row" style="color:var(--rose)">
+            <span id="bdGjjLabel">- 个人住房公积金 (8%)</span>
+            <span id="bdGjjPersonal">- ¥1,440</span>
+          </div>
+          <div class="sz-row" style="color:var(--rose)">
+            <span>- 个人所得税 (起征点5000 + 专项扣除，全年累计预扣月均)</span>
+            <span id="bdTax">- ¥560</span>
+          </div>
+          <div class="sz-row total-row" style="color:var(--emerald)">
+            <span>= 全年平均每月税后工资</span>
+            <span id="bdNetCash">¥14,110</span>
+          </div>
+          <div class="sz-row" style="color:var(--cyan);padding-top:4px;">
+            <span>+ 公积金账户每月入账 (个人+单位双边)</span>
+            <span id="bdGjjTotal">+ ¥2,880</span>
+          </div>
+          <div class="sz-row" style="color:var(--violet);">
+            <span id="bdBonusLabel">+ 税后年终奖折算到每月 (单独计税后)</span>
+            <span id="bdBonusMonthly">+ ¥2,910</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="suzhou-card" aria-labelledby="payrollTitle">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h2 id="payrollTitle">每月工资到账明细</h2>
+          <p class="panel-desc">按发薪月查看预计打到银行卡的工资。个税按同一单位当年累计预扣估算，年终奖、饭补和其他收入另计。</p>
+        </div>
+      </div>
+      <div class="payroll-controls">
+        <div class="sz-field">
+          <label for="payrollYear">查看发薪年份</label>
+          <input id="payrollYear" class="input-num" type="number" min="1900" max="2100" step="1">
+        </div>
+        <div class="sz-field">
+          <label for="payrollStart">入职月份</label>
+          <input id="payrollStart" class="input-num" type="month" min="1900-01" max="2100-12">
+        </div>
+        <div class="sz-field">
+          <label for="payrollDelay">发薪时间</label>
+          <select id="payrollDelay" class="input-select">
+            <option value="0">当月发</option>
+            <option value="1">次月发</option>
+          </select>
+        </div>
+        <div class="sz-field">
+          <label for="payrollFirstGross">首月实际税前工资（元）</label>
+          <input id="payrollFirstGross" class="input-num" type="number" min="0" step="0.01" placeholder="留空按整月估算">
+        </div>
+      </div>
+      <div class="payroll-scroll" tabindex="0" role="region" aria-label="逐月工资明细，可横向滚动">
+        <table class="payroll-table">
+          <thead><tr>
+            <th scope="col">发薪月</th>
+            <th scope="col">工资所属月</th>
+            <th scope="col">预计到账</th>
+            <th scope="col">实发记录（元）</th>
+            <th scope="col">税前工资</th>
+            <th scope="col">个人社保医保及公积金</th>
+            <th scope="col">预扣个税</th>
+          </tr></thead>
+          <tbody id="payrollRows"></tbody>
+        </table>
+      </div>
+      <p class="sz-field-hint">实发记录可按工资条或银行流水填写，随手账加密同步。预计值沿用上方缴费和专项附加扣除设置。</p>
+    </section>
+
+    <!-- Visual Breakdown Bar -->
+    <section class="bar-card" aria-label="收入去向比例">
+      <div class="bar-header">
+        <span class="bar-title">📊 每月综合可支配收入去向拆解</span>
+        <div class="bar-legend">
+          <span class="legend-item"><i class="dot" style="background:var(--primary)"></i>固定硬支出 <strong id="pctFixed">0%</strong></span>
+          <span class="legend-item"><i class="dot" style="background:var(--amber)"></i>弹性日常 <strong id="pctFlex">0%</strong></span>
+          <span class="legend-item"><i class="dot" style="background:var(--violet)"></i>年度平摊 <strong id="pctSinking">0%</strong></span>
+          <span class="legend-item"><i class="dot" style="background:var(--emerald)"></i>净存下 <strong id="pctSaved">0%</strong></span>
+        </div>
+      </div>
+      <div class="stacked-bar">
+        <div class="bar-seg" id="barFixed" style="background:var(--primary);width:25%"></div>
+        <div class="bar-seg" id="barFlex" style="background:var(--amber);width:25%"></div>
+        <div class="bar-seg" id="barSinking" style="background:var(--violet);width:15%"></div>
+        <div class="bar-seg" id="barSaved" style="background:var(--emerald);width:35%"></div>
+      </div>
+    </section>
+
+    <!-- 4 Core Modules + Goal Module -->
+    <div class="modules-grid">
+      <!-- 1. 收入模块 -->
+      <section class="panel col-6">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h2>💵 1. 收入模块（自动同步苏州薪资 + 其他副业）</h2>
+            <p class="panel-desc">前三项由上方「苏州税前薪资计算器」自动算出，下方可自由添加补贴、兼职或理财收入</p>
+          </div>
+          <div class="panel-total">
+            <div class="panel-total-num" style="color:var(--emerald)" id="incTotalDisplay">¥0</div>
+            <div class="panel-total-label">月均总可支配收入</div>
+          </div>
+        </div>
+        <div class="item-list" id="autoIncomeList" style="margin-bottom:10px;flex:0;"></div>
+        <div class="item-list" id="incomeList"></div>
+        <div class="panel-footer">
+          <button class="btn" type="button" onclick="addItem('income')">＋ 新增额外收入项</button>
+          <div class="quick-tags">
+            <button class="tag-btn" type="button" onclick="quickAdd('income', '餐补/交通/通讯补贴(不计税)', 500, 'monthly')">+ 免税补贴</button>
+            <button class="tag-btn" type="button" onclick="quickAdd('income', '副业/兼职收入', 1000, 'monthly')">+ 副业兼职</button>
+            <button class="tag-btn" type="button" onclick="quickAdd('income', '苏州人才乐居租房补贴', 800, 'monthly')">+ 苏州人才补贴</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 固定支出 & 订阅会员 -->
+      <section class="panel col-6">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h2>🏠 2. 固定支出 & 订阅会员</h2>
+            <p class="panel-desc">苏州房租/房贷、水电网话费，以及随时新开的月付/季付/年付会员</p>
+          </div>
+          <div class="panel-total">
+            <div class="panel-total-num" style="color:var(--primary)" id="fixedTotalDisplay">¥0</div>
+            <div class="panel-total-label">折算每月固定支出</div>
+          </div>
+        </div>
+        <div class="item-list" id="fixedList"></div>
+        <div class="panel-footer">
+          <button class="btn" type="button" onclick="addItem('fixed')">＋ 新增固定项/会员</button>
+          <div class="quick-tags">
+            <button class="tag-btn" type="button" onclick="quickAdd('fixed', 'iCloud / 云盘会员', 21, 'monthly')">+ iCloud ¥21/月</button>
+            <button class="tag-btn" type="button" onclick="quickAdd('fixed', '视频/音乐VIP', 25, 'monthly')">+ 视频会员 ¥25/月</button>
+            <button class="tag-btn" type="button" onclick="quickAdd('fixed', 'AI 工具订阅', 145, 'monthly')">+ AI会员 ¥145/月</button>
+            <button class="tag-btn" type="button" onclick="quickAdd('fixed', '山姆会员店年卡', 260, 'yearly')">+ 山姆年卡 ¥260/年</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 弹性日常开销 -->
+      <section class="panel col-6">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h2>🍜 3. 弹性日常开销（可滑动推演）</h2>
+            <p class="panel-desc">支持按「每天/仅工作日/每周/每月」填预算，工作日按周一至周五估算，拖动滑块试试少点外卖能多存多少</p>
+          </div>
+          <div class="panel-total">
+            <div class="panel-total-num" style="color:var(--amber)" id="flexTotalDisplay">¥0</div>
+            <div class="panel-total-label">折算每月弹性支出</div>
+          </div>
+        </div>
+        <div class="item-list" id="flexList"></div>
+        <div class="panel-footer">
+          <button class="btn" type="button" onclick="addFlexItem()">＋ 新增日常开销项</button>
+          <div class="quick-tags">
+            <button class="tag-btn" type="button" onclick="quickAddFlex('咖啡/奶茶/下午茶', 15, 'daily', 60)">+ 咖啡奶茶(按天)</button>
+            <button class="tag-btn" type="button" onclick="quickAddFlex('周末聚餐/娱乐', 200, 'weekly', 800)">+ 周末聚餐(按周)</button>
+            <button class="tag-btn" type="button" onclick="quickAddFlex('宠物开销', 400, 'monthly', 2000)">+ 宠物开销</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. 年度大额平摊 -->
+      <section class="panel col-6">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h2>✈️ 4. 年度大额/偶发平摊（最容易忘的钱）</h2>
+            <p class="panel-desc">把旅游、双11大促、过年红包、保险体检按年估算，平摊到每个月</p>
+          </div>
+          <div class="panel-total">
+            <div class="panel-total-num" style="color:var(--violet)" id="sinkingTotalDisplay">¥0</div>
+            <div class="panel-total-label">折算每月平摊</div>
+          </div>
+        </div>
+        <div class="item-list" id="sinkingList"></div>
+        <div class="panel-footer">
+          <button class="btn" type="button" onclick="addItem('sinking')">＋ 新增年度大额项</button>
+          <div class="quick-tags">
+            <button class="tag-btn" type="button" onclick="quickAdd('sinking', '年度旅游/出行基金', 6000, 'yearly')">+ 年度旅游</button>
+            <button class="tag-btn" type="button" onclick="quickAdd('sinking', '过年回家/红包人情', 5000, 'yearly')">+ 过年人情</button>
+            <button class="tag-btn" type="button" onclick="quickAdd('sinking', '数码换新/大件家电', 4000, 'yearly')">+ 数码换新</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. 攒钱目标推演 -->
+      <section class="panel col-12">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h2>🚀 5. 攒钱目标与复利推演</h2>
+            <p class="panel-desc">按当前存款和每月可存现金推算达标时间，以及 1 年、3 年、5 年后的余额</p>
+          </div>
+        </div>
+        <div class="goal-grid">
+          <div class="goal-inputs">
+            <div class="field-group">
+              <label for="currentSavingsInput">
+                <span>目前已攒本金 (¥)</span>
+                <span id="currentSavingsHint">起点</span>
+              </label>
+              <input type="number" id="currentSavingsInput" class="input-num" min="0" step="1000" value="50000">
+            </div>
+            <div class="field-group">
+              <label for="targetAmountInput">
+                <span>目标存款金额 (¥)</span>
+                <span id="targetGapHint">目标</span>
+              </label>
+              <input type="number" id="targetAmountInput" class="input-num" min="0" step="5000" value="200000">
+            </div>
+            <div class="field-group">
+              <label for="annualYieldInput">
+                <span>预计年化收益率 (%)</span>
+                <span id="yieldValueLabel">2.5% (稳健理财)</span>
+              </label>
+              <input type="range" id="annualYieldInput" class="range-slider" min="0" max="10" step="0.5" value="2.5">
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;justify-content:space-between;">
+            <div class="milestone-cards">
+              <div class="milestone-box">
+                <div class="m-label">📅 1 年后预计总资产</div>
+                <div class="m-val" id="proj1Y">¥0</div>
+                <div class="m-sub" id="proj1YSub">当年净攒：¥0</div>
+              </div>
+              <div class="milestone-box">
+                <div class="m-label">📅 3 年后预计总资产</div>
+                <div class="m-val" id="proj3Y">¥0</div>
+                <div class="m-sub" id="proj3YSub">含利息收益：¥0</div>
+              </div>
+              <div class="milestone-box">
+                <div class="m-label">📅 5 年后预计总资产</div>
+                <div class="m-val" id="proj5Y">¥0</div>
+                <div class="m-sub" id="proj5YSub">含利息收益：¥0</div>
+              </div>
+              <div class="milestone-box target-box">
+                <div class="m-label">🏁 距离达成目标还需</div>
+                <div class="m-val" id="timeToGoalVal">--</div>
+                <div class="m-sub" id="timeToGoalSub">按当前每月储蓄速度推算</div>
+              </div>
+            </div>
+
+            <div class="progress-wrap">
+              <div style="display:flex;justify-content:space-between;font-size:0.82rem;font-weight:600;">
+                <span id="goalProgressText">当前本金已完成目标的 25%</span>
+                <span id="goalRemainText">还差 ¥150,000</span>
+              </div>
+              <div class="progress-bar-bg">
+                <div class="progress-bar-fill" id="goalProgressBar" style="width:25%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 快速添加订阅/会员弹窗 (Light-dismiss dialog) -->
+  <dialog id="subDialog" closedby="any" aria-labelledby="subDialogTitle">
+    <div class="dialog-header">
+      <h3 id="subDialogTitle">＋ 快速新增付费会员 / 固定订阅</h3>
+      <button type="button" class="btn-icon" id="closeSubDialogBtn" aria-label="关闭弹窗">✕</button>
+    </div>
+    <form id="subForm" class="form-grid">
+      <div class="field-group">
+        <label for="subNameInput">会员/订阅名称</label>
+        <input type="text" id="subNameInput" class="input-text" required placeholder="例如：Netflix / 网易云黑胶 / 健身房" aria-describedby="subNameRule">
+        <span id="subNameRule" class="rules-list">请输入会员名称（必填）</span>
+      </div>
+      <div class="field-group">
+        <label for="subAmountInput">扣费金额 (¥)</label>
+        <input type="number" id="subAmountInput" class="input-num" required min="0.1" step="0.1" placeholder="25" aria-describedby="subAmountRule">
+        <span id="subAmountRule" class="rules-list">金额需大于 0</span>
+      </div>
+      <div class="field-group">
+        <label for="subCycleInput">扣费周期</label>
+        <select id="subCycleInput" class="input-select">
+          <option value="monthly">按月扣费 (每月)</option>
+          <option value="quarterly">按季扣费 (每3个月)</option>
+          <option value="yearly">按年扣费 (每年)</option>
+        </select>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="cancelSubBtn">取消</button>
+        <button type="submit" class="btn btn-primary">确认添加</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const STORAGE_KEY = 'suzhou_monthly_savings_planner_v2';
+
+    // 2026 苏州市五险一金标准常量
+    const SUZHOU_POLICY = {
+      socialMin: 5025,
+      socialMax: 25127,
+      gjjMin: 5025,
+      gjjMax: 40600,
+      pensionRate: 0.08,       // 养老个人 8%
+      medicalRate: 0.02,       // 医疗个人 2%
+      unemploymentRate: 0.005, // 失业个人 0.5%
+      taxThreshold: 5000       // 个税免征额 5000元/月
+    };
+
+    const CYCLE_FACTORS = {
+      daily: { label: '每天', toMonth: 30 },
+      workdays: { label: '仅工作日', toMonth: 5 * 52 / 12 },
+      weekly: { label: '每周', toMonth: 4.3333 },
+      monthly: { label: '每月', toMonth: 1 },
+      quarterly: { label: '每季', toMonth: 1 / 3 },
+      yearly: { label: '每年', toMonth: 1 / 12 }
+    };
+
+    function getDefaultState() {
+      return {
+        suzhouSalary: {
+          grossMonthly: 18000,
+          gjjRate: 8,            // 苏州常见 8% (园区/外企可调 12%)
+          baseMode: 'full',      // 'full' | 'min' | 'custom'
+          customBase: 10000,
+          specialDeduct: 1500,   // 苏州租房专项附加扣除 1500元/月
+          bonusMonths: 2,
+          bonusGross: 36000,
+          countGjj: true,
+          gjjScope: 'both',      // 'both' (个人+单位) | 'personal' (仅个人)
+          countBonus: true
+        },
+        income: [
+          { id: 'i_extra1', name: '餐补 / 交通通讯补贴', amount: 400, cycle: 'monthly', enabled: true }
+        ],
+        fixed: [
+          { id: 'f1', name: '苏州房租 / 房贷', amount: 2600, cycle: 'monthly', enabled: true },
+          { id: 'f2', name: '水电网 + 手机话费', amount: 240, cycle: 'monthly', enabled: true },
+          { id: 'f3', name: '苏州轨交/通勤打车/油费', amount: 260, cycle: 'monthly', enabled: true },
+          { id: 'f4', name: '视频/音乐/iCloud会员', amount: 46, cycle: 'monthly', enabled: true },
+          { id: 'f5', name: '88VIP / 京东Plus / 山姆年卡', amount: 260, cycle: 'yearly', enabled: true }
+        ],
+        flex: [
+          { id: 'x1', name: '工作日餐饮 / 外卖', amount: 55, cycle: 'workdays', max: 150, enabled: true },
+          { id: 'x2', name: '买菜 / 水果 / 超市山姆采购', amount: 800, cycle: 'monthly', max: 3000, enabled: true },
+          { id: 'x3', name: '周末探店聚餐 / 咖啡奶茶', amount: 200, cycle: 'weekly', max: 800, enabled: true },
+          { id: 'x4', name: '日常日用 / 小件网购', amount: 500, cycle: 'monthly', max: 3000, enabled: true }
+        ],
+        sinking: [
+          { id: 's1', name: '双11/618 换季衣物护肤品', amount: 4500, cycle: 'yearly', enabled: true },
+          { id: 's2', name: '年度旅游 / 江浙沪周末出行', amount: 6000, cycle: 'yearly', enabled: true },
+          { id: 's3', name: '过年回家 / 红包 / 份子钱', amount: 4800, cycle: 'yearly', enabled: true },
+          { id: 's4', name: '商业保险 / 看牙体检备用', amount: 2400, cycle: 'yearly', enabled: true }
+        ],
+        startupMonthlyCash: 16000,
+        employerMonthlyHousing: 0,
+        employerMonthlyContribution: null,
+        payroll: {
+          year: new Date().getFullYear(),
+          start: `${new Date().getFullYear()}-01`,
+          delay: 0,
+          firstGross: null,
+          actual: {}
+        },
+        goal: {
+          currentSavings: 50000,
+          targetAmount: 200000,
+          annualYield: 2.5
+        }
+      };
+    }
+
+    let state;
+    let applying = false;
+
+    function normalizePayroll(saved, defaults) {
+      const value = { ...defaults, ...saved };
+      if (!Number.isInteger(value.year) || value.year < 1900 || value.year > 2100) value.year = defaults.year;
+      if (typeof value.start !== 'string' || !/^(19[0-9]{2}|20[0-9]{2}|2100)-(0[1-9]|1[0-2])$/.test(value.start)) value.start = defaults.start;
+      if (value.delay !== 0 && value.delay !== 1) value.delay = defaults.delay;
+      if (value.firstGross !== null && (!Number.isFinite(value.firstGross) || value.firstGross < 0)) value.firstGross = defaults.firstGross;
+      if (!value.actual || typeof value.actual !== 'object' || Array.isArray(value.actual)) value.actual = defaults.actual;
+      return value;
+    }
+
+    function saveState() {
+      if (!applying && state) parent.postMessage({type:'finance-edit', state}, parentOrigin);
+    }
+
+    // 综合所得年度7级超额累进税率表
+    function calcAnnualComprehensiveTax(annualTaxable) {
+      if (annualTaxable <= 0) return 0;
+      if (annualTaxable <= 36000) return annualTaxable * 0.03;
+      if (annualTaxable <= 144000) return annualTaxable * 0.10 - 2520;
+      if (annualTaxable <= 300000) return annualTaxable * 0.20 - 16920;
+      if (annualTaxable <= 420000) return annualTaxable * 0.25 - 31920;
+      if (annualTaxable <= 660000) return annualTaxable * 0.30 - 52920;
+      if (annualTaxable <= 960000) return annualTaxable * 0.35 - 85920;
+      return annualTaxable * 0.45 - 181920;
+    }
+
+    // 全年一次性奖金单独计税法
+    function calcAnnualBonusTax(bonusGross) {
+      if (bonusGross <= 0) return 0;
+      const monthlyEq = bonusGross / 12;
+      if (monthlyEq <= 3000) return bonusGross * 0.03;
+      if (monthlyEq <= 12000) return bonusGross * 0.10 - 210;
+      if (monthlyEq <= 25000) return bonusGross * 0.20 - 1410;
+      if (monthlyEq <= 35000) return bonusGross * 0.25 - 2660;
+      if (monthlyEq <= 55000) return bonusGross * 0.30 - 4410;
+      if (monthlyEq <= 80000) return bonusGross * 0.35 - 7160;
+      return bonusGross * 0.45 - 15160;
+    }
+
+    function computeSuzhouSalary() {
+      const sz = state.suzhouSalary;
+      const gross = Math.max(0, Number(sz.grossMonthly) || 0);
+      const gjjRateDec = (Number(sz.gjjRate) || 8) / 100;
+
+      let rawBase = gross;
+      if (sz.baseMode === 'min') {
+        rawBase = SUZHOU_POLICY.socialMin;
+      } else if (sz.baseMode === 'custom') {
+        rawBase = Number(sz.customBase) || SUZHOU_POLICY.socialMin;
+      }
+
+      const socialBase = gross > 0
+        ? Math.min(SUZHOU_POLICY.socialMax, Math.max(SUZHOU_POLICY.socialMin, rawBase))
+        : 0;
+      const gjjBase = gross > 0
+        ? Math.min(SUZHOU_POLICY.gjjMax, Math.max(SUZHOU_POLICY.gjjMin, rawBase))
+        : 0;
+
+      const socialRateTotal = SUZHOU_POLICY.pensionRate + SUZHOU_POLICY.medicalRate + SUZHOU_POLICY.unemploymentRate; // 10.5%
+      const monthlySocialPersonal = socialBase * socialRateTotal + (socialBase > 0 ? 5 : 0);
+      const monthlyGjjPersonal = Math.round(gjjBase * gjjRateDec);
+      const monthlyGjjCompany = monthlyGjjPersonal; // 1:1 配比
+      const monthlyGjjBoth = monthlyGjjPersonal + monthlyGjjCompany;
+
+      // 全年应纳税所得额 = (月税前 - 5000 - 个人社保 - 个人公积金 - 专项附加扣除) * 12
+      const monthlyTaxable = Math.max(0, gross - SUZHOU_POLICY.taxThreshold - monthlySocialPersonal - monthlyGjjPersonal - (Number(sz.specialDeduct) || 0));
+      const annualTax = calcAnnualComprehensiveTax(monthlyTaxable * 12);
+      const monthlyTaxAvg = annualTax / 12;
+
+      const monthlyTakeHomeCash = Math.max(0, gross - monthlySocialPersonal - monthlyGjjPersonal - monthlyTaxAvg);
+
+      const bonusGross = Math.max(0, Number(sz.bonusGross) || 0);
+      const bonusTax = calcAnnualBonusTax(bonusGross);
+      const bonusNetAnnual = Math.max(0, bonusGross - bonusTax);
+      const bonusNetMonthly = bonusNetAnnual / 12;
+
+      const countedGjjMonthly = sz.countGjj
+        ? (sz.gjjScope === 'both' ? monthlyGjjBoth : monthlyGjjPersonal)
+        : 0;
+
+      const countedBonusMonthly = sz.countBonus ? bonusNetMonthly : 0;
+
+      return {
+        gross,
+        socialBase,
+        gjjBase,
+        monthlySocialPersonal,
+        monthlyGjjPersonal,
+        monthlyGjjBoth,
+        monthlyTaxAvg,
+        monthlyTakeHomeCash,
+        bonusGross,
+        bonusTax,
+        bonusNetAnnual,
+        bonusNetMonthly,
+        countedGjjMonthly,
+        countedBonusMonthly
+      };
+    }
+
+    function toMonthly(amount, cycle) {
+      const factor = CYCLE_FACTORS[cycle] ? CYCLE_FACTORS[cycle].toMonth : 1;
+      return (Number(amount) || 0) * factor;
+    }
+
+    function fmtMoney(num) {
+      const n = Math.round(Number(num) || 0);
+      return '¥' + n.toLocaleString('zh-CN');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function syncSuzhouControlsFromState() {
+      const sz = state.suzhouSalary;
+      document.getElementById('szGrossInput').value = sz.grossMonthly;
+      document.getElementById('szGjjRateInput').value = String(sz.gjjRate);
+      document.getElementById('szBaseModeInput').value = sz.baseMode;
+      document.getElementById('szCustomBaseWrap').style.display = sz.baseMode === 'custom' ? 'flex' : 'none';
+      document.getElementById('szCustomBaseInput').value = sz.customBase;
+      document.getElementById('szSpecialDeductInput').value = sz.specialDeduct;
+      document.getElementById('szBonusMonthsInput').value = sz.bonusMonths;
+      document.getElementById('szBonusGrossInput').value = sz.bonusGross;
+      document.getElementById('szCountGjjCheck').checked = !!sz.countGjj;
+      document.getElementById('szGjjBothRadio').checked = sz.gjjScope === 'both';
+      document.getElementById('szGjjPersonalRadio').checked = sz.gjjScope === 'personal';
+      document.getElementById('szCountBonusCheck').checked = !!sz.countBonus;
+    }
+
+    function renderAutoIncomeRows(szCalc) {
+      const sz = state.suzhouSalary;
+      const container = document.getElementById('autoIncomeList');
+      const gjjScopeLabel = sz.gjjScope === 'both' ? '个人+单位双边' : '仅个人单边';
+
+      container.innerHTML = `
+        <div class="item-row auto-row">
+          <input type="checkbox" class="checkbox-input" checked disabled title="主薪资默认启用">
+          <div style="font-size:0.84rem;font-weight:600;">
+            <span>🏦 苏州税后到手月薪（税前 ${fmtMoney(szCalc.gross)}）</span>
+          </div>
+          <div class="item-eq" style="color:var(--emerald);font-weight:700;">${fmtMoney(szCalc.monthlyTakeHomeCash)}/月</div>
+        </div>
+        <div class="item-row auto-row ${sz.countGjj ? '' : 'disabled'}">
+          <input type="checkbox" class="checkbox-input" ${sz.countGjj ? 'checked' : ''} onchange="toggleSuzhouOption('countGjj', this.checked)">
+          <div style="font-size:0.84rem;font-weight:600;">
+            <span>🏠 苏州住房公积金入账（${sz.gjjRate}% · ${gjjScopeLabel}）</span>
+          </div>
+          <div class="item-eq" style="color:var(--cyan);font-weight:700;">${fmtMoney(sz.gjjScope === 'both' ? szCalc.monthlyGjjBoth : szCalc.monthlyGjjPersonal)}/月</div>
+        </div>
+        <div class="item-row auto-row ${sz.countBonus ? '' : 'disabled'}">
+          <input type="checkbox" class="checkbox-input" ${sz.countBonus ? 'checked' : ''} onchange="toggleSuzhouOption('countBonus', this.checked)">
+          <div style="font-size:0.84rem;font-weight:600;">
+            <span>🎁 税后年终奖月均折算（税后年总 ${fmtMoney(szCalc.bonusNetAnnual)}）</span>
+          </div>
+          <div class="item-eq" style="color:var(--violet);font-weight:700;">≈ ${fmtMoney(szCalc.bonusNetMonthly)}/月</div>
+        </div>
+      `;
+    }
+
+    function renderStandardList(category, containerId, allowedCycles) {
+      const container = document.getElementById(containerId);
+      const list = state[category] || [];
+      container.innerHTML = list.map((item, idx) => {
+        const monthlyEq = toMonthly(item.amount, item.cycle);
+        const optionsHtml = allowedCycles.map(c =>
+          `<option value="${c}" ${item.cycle === c ? 'selected' : ''}>${CYCLE_FACTORS[c].label}</option>`
+        ).join('');
+
+        return `
+          <div class="item-row ${item.enabled ? '' : 'disabled'}">
+            <input type="checkbox" class="checkbox-input" aria-label="启用 ${escapeHtml(item.name)}" ${item.enabled ? 'checked' : ''} onchange="toggleItem('${category}', ${idx}, this.checked)">
+            <input type="text" class="input-text" aria-label="项目名称" value="${escapeHtml(item.name)}" oninput="updateItemField('${category}', ${idx}, 'name', this.value)">
+            <input type="number" class="input-num" aria-label="金额" min="0" step="any" value="${item.amount}" oninput="updateItemField('${category}', ${idx}, 'amount', this.value)">
+            <select class="input-select" aria-label="周期" onchange="updateItemField('${category}', ${idx}, 'cycle', this.value)">
+              ${optionsHtml}
+            </select>
+            <div class="item-eq" id="eq-${category}-${idx}">≈ ${fmtMoney(monthlyEq)}/月</div>
+            <button type="button" class="btn-icon" title="删除此项" aria-label="删除 ${escapeHtml(item.name)}" onclick="removeItem('${category}', ${idx})">✕</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderFlexList() {
+      const container = document.getElementById('flexList');
+      const list = state.flex || [];
+      const allowedCycles = ['daily', 'workdays', 'weekly', 'monthly'];
+
+      container.innerHTML = list.map((item, idx) => {
+        const monthlyEq = toMonthly(item.amount, item.cycle);
+        const maxVal = item.max || Math.max(Number(item.amount) * 3, 500);
+        const stepVal = (item.cycle === 'daily' || item.cycle === 'workdays') ? 5 : (item.cycle === 'weekly' ? 20 : 50);
+        const optionsHtml = allowedCycles.map(c =>
+          `<option value="${c}" ${item.cycle === c ? 'selected' : ''}>${CYCLE_FACTORS[c].label}</option>`
+        ).join('');
+
+        return `
+          <div class="flex-row ${item.enabled ? '' : 'disabled'}">
+            <div class="flex-top">
+              <input type="checkbox" class="checkbox-input" aria-label="启用 ${escapeHtml(item.name)}" ${item.enabled ? 'checked' : ''} onchange="toggleItem('flex', ${idx}, this.checked)">
+              <input type="text" class="input-text" aria-label="项目名称" value="${escapeHtml(item.name)}" oninput="updateItemField('flex', ${idx}, 'name', this.value)">
+              <input type="number" class="input-num" id="flex-num-${idx}" aria-label="金额" min="0" step="any" value="${item.amount}" oninput="updateFlexAmount(${idx}, this.value, false)">
+              <select class="input-select" aria-label="周期" onchange="updateFlexCycle(${idx}, this.value)">
+                ${optionsHtml}
+              </select>
+              <button type="button" class="btn-icon" title="删除此项" aria-label="删除 ${escapeHtml(item.name)}" onclick="removeItem('flex', ${idx})">✕</button>
+            </div>
+            <div class="flex-bottom">
+              <input type="range" class="range-slider" id="flex-range-${idx}" aria-label="拖动调节 ${escapeHtml(item.name)} 预算" min="0" max="${maxVal}" step="${stepVal}" value="${item.amount}" oninput="updateFlexAmount(${idx}, this.value, true)">
+              <span class="range-hint" id="eq-flex-${idx}">折合 ${fmtMoney(monthlyEq)}/月</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function syncPayrollControls() {
+      document.getElementById('payrollYear').value = state.payroll.year;
+      document.getElementById('payrollStart').value = state.payroll.start;
+      document.getElementById('payrollDelay').value = state.payroll.delay;
+      document.getElementById('payrollFirstGross').value = state.payroll.firstGross ?? '';
+    }
+
+    const payrollMoney = new Intl.NumberFormat('zh-CN', {
+      style: 'currency', currency: 'CNY', minimumFractionDigits: 2
+    });
+
+    function renderPayroll(szCalc) {
+      const { year, start, delay, firstGross, actual } = state.payroll;
+      const [startYear, startMonth] = start.split('-').map(Number);
+      const startIndex = startYear * 12 + startMonth - 1;
+      const january = year * 12;
+      const personalDeductions = szCalc.monthlySocialPersonal + szCalc.monthlyGjjPersonal;
+      const specialDeduct = Math.max(0, Number(state.suzhouSalary.specialDeduct) || 0);
+      let taxableBeforeBasic = 0;
+      let withheldSoFar = 0;
+      const rows = [];
+
+      for (let month = 0; month < 12; month++) {
+        const payIndex = january + month;
+        const salaryIndex = payIndex - delay;
+        if (salaryIndex < startIndex) {
+          rows.push(`<tr><th scope="row">${month + 1} 月</th><td colspan="6">—</td></tr>`);
+          continue;
+        }
+        const salaryYear = Math.floor(salaryIndex / 12);
+        const salaryMonth = salaryIndex % 12 + 1;
+        const salaryPeriod = `${salaryYear}-${String(salaryMonth).padStart(2, '0')}`;
+        const gross = salaryIndex === startIndex && firstGross !== null ? firstGross : szCalc.gross;
+        taxableBeforeBasic += gross - personalDeductions;
+        const employedMonths = payIndex - Math.max(january, startIndex) + 1;
+        const taxable = taxableBeforeBasic - employedMonths * (SUZHOU_POLICY.taxThreshold + specialDeduct);
+        const cumulativeTax = Math.round(calcAnnualComprehensiveTax(taxable) * 100) / 100;
+        const withholding = Math.max(0, Math.round((cumulativeTax - withheldSoFar) * 100) / 100);
+        withheldSoFar += withholding;
+        const net = gross - personalDeductions - withholding;
+        const recorded = Number.isFinite(actual[salaryPeriod]) && actual[salaryPeriod] >= 0 ? actual[salaryPeriod] : '';
+        rows.push(`<tr>
+          <th scope="row">${month + 1} 月</th>
+          <td>${salaryYear} 年 ${salaryMonth} 月</td>
+          <td class="payroll-net">${payrollMoney.format(net)}</td>
+          <td><input type="number" class="input-num payroll-entry" min="0" step="0.01" placeholder="未填写"
+            aria-label="${year} 年 ${month + 1} 月实发" data-salary-period="${salaryPeriod}" value="${recorded}"></td>
+          <td>${payrollMoney.format(gross)}</td>
+          <td>${payrollMoney.format(personalDeductions)}</td>
+          <td>${payrollMoney.format(withholding)}</td>
+        </tr>`);
+      }
+      document.getElementById('payrollRows').innerHTML = rows.join('');
+    }
+
+    function renderAllLists() {
+      syncPayrollControls();
+      syncSuzhouControlsFromState();
+      document.getElementById('startupIncomeInput').value = state.startupMonthlyCash;
+      document.getElementById('employerHousingInput').value = state.employerMonthlyHousing;
+      document.getElementById('employerContributionInput').value = state.employerMonthlyContribution ?? '';
+      renderStandardList('income', 'incomeList', ['monthly', 'workdays', 'quarterly', 'yearly']);
+      renderStandardList('fixed', 'fixedList', ['monthly', 'quarterly', 'yearly', 'weekly']);
+      renderFlexList();
+      renderStandardList('sinking', 'sinkingList', ['yearly', 'quarterly', 'monthly']);
+
+      document.getElementById('currentSavingsInput').value = state.goal.currentSavings;
+      document.getElementById('targetAmountInput').value = state.goal.targetAmount;
+      document.getElementById('annualYieldInput').value = state.goal.annualYield;
+
+      recalculateTotals();
+    }
+
+    function recalculateTotals() {
+      const szCalc = computeSuzhouSalary();
+      const sz = state.suzhouSalary;
+      renderPayroll(szCalc);
+
+      // Update Suzhou UI Breakdown
+      document.getElementById('szGjjRateText').textContent = `${sz.gjjRate}% + ${sz.gjjRate}%`;
+      document.getElementById('szBaseHintText').textContent = `社保基数 ${szCalc.socialBase.toLocaleString()} | 公积金基数 ${szCalc.gjjBase.toLocaleString()}`;
+      document.getElementById('szTakeHomeBadge').textContent = `税后到手现金：${fmtMoney(szCalc.monthlyTakeHomeCash)}/月`;
+      document.getElementById('szGjjPoolBadge').textContent = `每月双边公积金：${fmtMoney(szCalc.monthlyGjjBoth)}/月`;
+
+      document.getElementById('szBothValText').textContent = fmtMoney(szCalc.monthlyGjjBoth);
+      document.getElementById('szPersonalValText').textContent = fmtMoney(szCalc.monthlyGjjPersonal);
+
+      document.getElementById('bdGross').textContent = fmtMoney(szCalc.gross);
+      document.getElementById('bdSocial').textContent = `- ${fmtMoney(szCalc.monthlySocialPersonal)}`;
+      document.getElementById('bdGjjLabel').textContent = `- 个人住房公积金 (${sz.gjjRate}%)`;
+      document.getElementById('bdGjjPersonal').textContent = `- ${fmtMoney(szCalc.monthlyGjjPersonal)}`;
+      document.getElementById('bdTax').textContent = `- ${fmtMoney(szCalc.monthlyTaxAvg)}`;
+      document.getElementById('bdNetCash').textContent = fmtMoney(szCalc.monthlyTakeHomeCash);
+      document.getElementById('bdGjjTotal').textContent = `+ ${fmtMoney(szCalc.monthlyGjjBoth)}`;
+      document.getElementById('bdBonusLabel').textContent = `+ 税后年终奖折算每月 (扣税 ${fmtMoney(szCalc.bonusTax)}/年)`;
+      document.getElementById('bdBonusMonthly').textContent = `+ ${fmtMoney(szCalc.bonusNetMonthly)}`;
+
+      renderAutoIncomeRows(szCalc);
+
+      // 1. Total Income = Suzhou Auto Income + Extra Income Items
+      let monthlyIncome = szCalc.monthlyTakeHomeCash + szCalc.countedGjjMonthly + szCalc.countedBonusMonthly;
+      let strictMonthlyCashIn = szCalc.monthlyTakeHomeCash;
+
+      state.income.forEach((item, idx) => {
+        const eq = toMonthly(item.amount, item.cycle);
+        const eqEl = document.getElementById(`eq-income-${idx}`);
+        if (eqEl) eqEl.textContent = `≈ ${fmtMoney(eq)}/月`;
+        if (item.enabled) {
+          monthlyIncome += eq;
+          if (item.cycle === 'monthly' || item.cycle === 'workdays') strictMonthlyCashIn += eq;
+        }
+      });
+
+      // 2. Fixed
+      let monthlyFixed = 0;
+      state.fixed.forEach((item, idx) => {
+        const eq = toMonthly(item.amount, item.cycle);
+        const eqEl = document.getElementById(`eq-fixed-${idx}`);
+        if (eqEl) eqEl.textContent = `≈ ${fmtMoney(eq)}/月`;
+        if (item.enabled) monthlyFixed += eq;
+      });
+
+      // 3. Flex
+      let monthlyFlex = 0;
+      state.flex.forEach((item, idx) => {
+        const eq = toMonthly(item.amount, item.cycle);
+        const eqEl = document.getElementById(`eq-flex-${idx}`);
+        if (eqEl) eqEl.textContent = `折合 ${fmtMoney(eq)}/月`;
+        if (item.enabled) monthlyFlex += eq;
+      });
+
+      // 4. Sinking
+      let monthlySinking = 0;
+      state.sinking.forEach((item, idx) => {
+        const eq = toMonthly(item.amount, item.cycle);
+        const eqEl = document.getElementById(`eq-sinking-${idx}`);
+        if (eqEl) eqEl.textContent = `≈ ${fmtMoney(eq)}/月`;
+        if (item.enabled) monthlySinking += eq;
+      });
+
+      const totalOut = monthlyFixed + monthlyFlex + monthlySinking;
+      const netMonthlySavings = monthlyIncome - totalOut;
+      const monthlyCashSavings = strictMonthlyCashIn - totalOut;
+      const savingsRate = strictMonthlyCashIn > 0 ? Math.round((monthlyCashSavings / strictMonthlyCashIn) * 100) : 0;
+
+      const startupDifference = state.startupMonthlyCash - szCalc.monthlyTakeHomeCash;
+      document.getElementById('employmentCashSavings').textContent = fmtMoney(monthlyCashSavings);
+      document.getElementById('startupCashSavings').textContent = fmtMoney(monthlyCashSavings + startupDifference);
+      document.getElementById('startupMonthlyDifference').textContent = startupDifference > 0 ? `+${fmtMoney(startupDifference)}` : fmtMoney(startupDifference);
+      document.getElementById('startupAnnualDifference').textContent = `全年差额 ${fmtMoney(startupDifference * 12)}`;
+
+      const employerOverride = state.employerMonthlyContribution;
+      const usesEmployerOverride = Number.isFinite(employerOverride) && employerOverride >= 0;
+      // 苏州市区估算：养老 16%、医保 7%、失业 0.5%、生育 0.8%、工伤假设 0.2%。
+      const estimatedEmployerSocial = szCalc.socialBase * 0.245;
+      const employerGjj = szCalc.monthlyGjjBoth - szCalc.monthlyGjjPersonal;
+      const employerContribution = usesEmployerOverride ? employerOverride : estimatedEmployerSocial + employerGjj;
+      const employerHousing = Math.max(0, Number(state.employerMonthlyHousing) || 0);
+      const employerMonthlyCost = szCalc.gross + employerContribution + employerHousing;
+      const costPrefix = usesEmployerOverride ? '' : '约 ';
+      document.getElementById('employerMonthlyCost').textContent = costPrefix + fmtMoney(employerMonthlyCost);
+      const contributionDetail = usesEmployerOverride
+        ? `公司缴费 ${fmtMoney(employerContribution)}`
+        : `单位社保 ${fmtMoney(estimatedEmployerSocial)} + 单位公积金 ${fmtMoney(employerGjj)}`;
+      document.getElementById('employerCostBreakdown').textContent = `税前月薪 ${fmtMoney(szCalc.gross)} + ${contributionDetail} + 住房费用 ${fmtMoney(employerHousing)}`;
+      document.getElementById('employerAnnualCost').textContent = `全年支出 ${costPrefix}${fmtMoney(employerMonthlyCost * 12 + szCalc.bonusGross)}（含税前年终奖 ${fmtMoney(szCalc.bonusGross)}）`;
+
+      // Update Section Totals
+      document.getElementById('incTotalDisplay').textContent = fmtMoney(monthlyIncome);
+      document.getElementById('fixedTotalDisplay').textContent = fmtMoney(monthlyFixed);
+      document.getElementById('flexTotalDisplay').textContent = fmtMoney(monthlyFlex);
+      document.getElementById('sinkingTotalDisplay').textContent = fmtMoney(monthlySinking);
+
+      // Update Summary Cards
+      const netCard = document.getElementById('netSavingsCard');
+      netCard.classList.toggle('negative', monthlyCashSavings < 0);
+      document.getElementById('monthlyNetVal').textContent = fmtMoney(monthlyCashSavings);
+      document.getElementById('savingsRateBadge').textContent = `${savingsRate}% 现金储蓄率`;
+      document.getElementById('cashFlowSub').textContent = '已扣年度大额预留 · 不含年终奖和公积金';
+
+      document.getElementById('monthlyIncomeVal').textContent = fmtMoney(monthlyIncome);
+      document.getElementById('annualIncomeSub').textContent = `全年综合可支配总计：${fmtMoney(monthlyIncome * 12)}`;
+
+      document.getElementById('monthlyRegularOutVal').textContent = fmtMoney(monthlyFixed + monthlyFlex);
+      document.getElementById('subOnlyHint').textContent = `固定硬支出 ${fmtMoney(monthlyFixed)} + 弹性日常 ${fmtMoney(monthlyFlex)}`;
+
+      document.getElementById('monthlySinkingVal').textContent = fmtMoney(monthlySinking);
+      document.getElementById('annualSinkingSub').textContent = `全年大额预算合计：${fmtMoney(monthlySinking * 12)} / 年`;
+
+      // Update Stacked Bar
+      const denom = Math.max(monthlyIncome, totalOut, 1);
+      const pFixed = Math.max(0, Math.round((monthlyFixed / denom) * 100));
+      const pFlex = Math.max(0, Math.round((monthlyFlex / denom) * 100));
+      const pSinking = Math.max(0, Math.round((monthlySinking / denom) * 100));
+      const pSaved = netMonthlySavings > 0 ? Math.max(0, 100 - pFixed - pFlex - pSinking) : 0;
+
+      document.getElementById('pctFixed').textContent = pFixed + '%';
+      document.getElementById('pctFlex').textContent = pFlex + '%';
+      document.getElementById('pctSinking').textContent = pSinking + '%';
+      document.getElementById('pctSaved').textContent = pSaved + '%';
+
+      document.getElementById('barFixed').style.width = pFixed + '%';
+      document.getElementById('barFlex').style.width = pFlex + '%';
+      document.getElementById('barSinking').style.width = pSinking + '%';
+      document.getElementById('barSaved').style.width = pSaved + '%';
+
+      // Update Goal Projections
+      updateGoalProjections(monthlyCashSavings);
+      saveState();
+    }
+
+    function calcFutureValue(principal, monthlyContribution, annualRatePct, months) {
+      const r = (Number(annualRatePct) || 0) / 100 / 12;
+      let balance = Number(principal) || 0;
+      for (let m = 0; m < months; m++) {
+        balance = balance * (1 + r) + monthlyContribution;
+      }
+      return balance;
+    }
+
+    function updateGoalProjections(netMonthlySavings) {
+      const current = Number(state.goal.currentSavings) || 0;
+      const target = Number(state.goal.targetAmount) || 0;
+      const rate = Number(state.goal.annualYield) || 0;
+
+      document.getElementById('yieldValueLabel').textContent = `${rate.toFixed(1)}% 年化`;
+
+      const fv1 = calcFutureValue(current, netMonthlySavings, rate, 12);
+      const fv3 = calcFutureValue(current, netMonthlySavings, rate, 36);
+      const fv5 = calcFutureValue(current, netMonthlySavings, rate, 60);
+
+      document.getElementById('proj1Y').textContent = fmtMoney(fv1);
+      document.getElementById('proj1YSub').textContent = `1年新增攒钱+利息：${fmtMoney(fv1 - current)}`;
+
+      document.getElementById('proj3Y').textContent = fmtMoney(fv3);
+      const interest3 = fv3 - current - netMonthlySavings * 36;
+      document.getElementById('proj3YSub').textContent = `其中复利收益约：${fmtMoney(Math.max(0, interest3))}`;
+
+      document.getElementById('proj5Y').textContent = fmtMoney(fv5);
+      const interest5 = fv5 - current - netMonthlySavings * 60;
+      document.getElementById('proj5YSub').textContent = `其中复利收益约：${fmtMoney(Math.max(0, interest5))}`;
+
+      // Progress Bar
+      const pct = target > 0 ? Math.min(100, Math.max(0, Math.round((current / target) * 100))) : 100;
+      const remain = Math.max(0, target - current);
+      document.getElementById('goalProgressText').textContent = `当前本金已完成目标 (${fmtMoney(target)}) 的 ${pct}%`;
+      document.getElementById('goalRemainText').textContent = remain > 0 ? `距离目标还差 ${fmtMoney(remain)}` : '🎉 已达成目标金额！';
+      document.getElementById('goalProgressBar').style.width = pct + '%';
+
+      // Time to Goal
+      const timeEl = document.getElementById('timeToGoalVal');
+      const timeSubEl = document.getElementById('timeToGoalSub');
+
+      if (current >= target) {
+        timeEl.textContent = '已达成 🎉';
+        timeSubEl.textContent = '可以挑战下一个存款里程碑啦';
+      } else if (netMonthlySavings <= 0 && (current * (rate / 100 / 12) + netMonthlySavings) <= 0) {
+        timeEl.textContent = '入不敷出 ⚠️';
+        timeSubEl.textContent = '请先削减支出或调高收入';
+      } else {
+        let months = 0;
+        let bal = current;
+        const r = rate / 100 / 12;
+        while (bal < target && months < 1200) {
+          bal = bal * (1 + r) + netMonthlySavings;
+          months++;
+        }
+        if (months >= 1200) {
+          timeEl.textContent = '> 100 年';
+          timeSubEl.textContent = '当前储蓄速度较慢';
+        } else {
+          const yrs = Math.floor(months / 12);
+          const mos = months % 12;
+          timeEl.textContent = yrs > 0 ? `${yrs}年 ${mos}个月` : `${mos} 个月`;
+          const targetDate = new Date();
+          targetDate.setMonth(targetDate.getMonth() + months);
+          timeSubEl.textContent = `预计在 ${targetDate.getFullYear()}年${targetDate.getMonth() + 1}月 达成`;
+        }
+      }
+    }
+
+    // Suzhou Salary Input Listeners
+    document.getElementById('szGrossInput').addEventListener('input', (e) => {
+      const val = Number(e.target.value) || 0;
+      state.suzhouSalary.grossMonthly = val;
+      // 如果年终奖月数 > 0，同步更新税前年终奖总额
+      if (state.suzhouSalary.bonusMonths > 0) {
+        state.suzhouSalary.bonusGross = Math.round(val * state.suzhouSalary.bonusMonths);
+        document.getElementById('szBonusGrossInput').value = state.suzhouSalary.bonusGross;
+      }
+      recalculateTotals();
+    });
+
+    document.getElementById('szGjjRateInput').addEventListener('change', (e) => {
+      state.suzhouSalary.gjjRate = Number(e.target.value) || 8;
+      recalculateTotals();
+    });
+
+    document.getElementById('szBaseModeInput').addEventListener('change', (e) => {
+      state.suzhouSalary.baseMode = e.target.value;
+      document.getElementById('szCustomBaseWrap').style.display = e.target.value === 'custom' ? 'flex' : 'none';
+      recalculateTotals();
+    });
+
+    document.getElementById('szCustomBaseInput').addEventListener('input', (e) => {
+      state.suzhouSalary.customBase = Number(e.target.value) || 5025;
+      recalculateTotals();
+    });
+
+    document.getElementById('szSpecialDeductInput').addEventListener('input', (e) => {
+      state.suzhouSalary.specialDeduct = Number(e.target.value) || 0;
+      recalculateTotals();
+    });
+
+    document.getElementById('szBonusMonthsInput').addEventListener('input', (e) => {
+      const months = Number(e.target.value) || 0;
+      state.suzhouSalary.bonusMonths = months;
+      state.suzhouSalary.bonusGross = Math.round((Number(state.suzhouSalary.grossMonthly) || 0) * months);
+      document.getElementById('szBonusGrossInput').value = state.suzhouSalary.bonusGross;
+      recalculateTotals();
+    });
+
+    document.getElementById('szBonusGrossInput').addEventListener('input', (e) => {
+      const bonusGross = Number(e.target.value) || 0;
+      state.suzhouSalary.bonusGross = bonusGross;
+      const gross = Number(state.suzhouSalary.grossMonthly) || 1;
+      state.suzhouSalary.bonusMonths = Number((bonusGross / gross).toFixed(1));
+      document.getElementById('szBonusMonthsInput').value = state.suzhouSalary.bonusMonths;
+      recalculateTotals();
+    });
+
+    document.getElementById('szCountGjjCheck').addEventListener('change', (e) => {
+      state.suzhouSalary.countGjj = e.target.checked;
+      recalculateTotals();
+    });
+
+    document.getElementById('szGjjBothRadio').addEventListener('change', (e) => {
+      if (e.target.checked) {
+        state.suzhouSalary.gjjScope = 'both';
+        recalculateTotals();
+      }
+    });
+
+    document.getElementById('szGjjPersonalRadio').addEventListener('change', (e) => {
+      if (e.target.checked) {
+        state.suzhouSalary.gjjScope = 'personal';
+        recalculateTotals();
+      }
+    });
+
+    document.getElementById('szCountBonusCheck').addEventListener('change', (e) => {
+      state.suzhouSalary.countBonus = e.target.checked;
+      recalculateTotals();
+    });
+
+    window.toggleSuzhouOption = function(key, checked) {
+      state.suzhouSalary[key] = checked;
+      syncSuzhouControlsFromState();
+      recalculateTotals();
+    };
+
+    // Standard List Mutations
+    window.toggleItem = function(category, idx, checked) {
+      state[category][idx].enabled = checked;
+      renderAllLists();
+    };
+
+    window.updateItemField = function(category, idx, field, value) {
+      if (field === 'amount') {
+        state[category][idx][field] = Number(value) || 0;
+      } else {
+        state[category][idx][field] = value;
+      }
+      if (field === 'cycle') {
+        renderAllLists();
+      } else {
+        recalculateTotals();
+      }
+    };
+
+    window.updateFlexAmount = function(idx, value, fromSlider) {
+      const num = Number(value) || 0;
+      state.flex[idx].amount = num;
+      if (fromSlider) {
+        const numInput = document.getElementById(`flex-num-${idx}`);
+        if (numInput) numInput.value = num;
+      } else {
+        const rangeInput = document.getElementById(`flex-range-${idx}`);
+        if (rangeInput) {
+          if (num > Number(rangeInput.max)) {
+            state.flex[idx].max = Math.ceil(num * 1.5);
+            rangeInput.max = state.flex[idx].max;
+          }
+          rangeInput.value = num;
+        }
+      }
+      recalculateTotals();
+    };
+
+    window.updateFlexCycle = function(idx, newCycle) {
+      state.flex[idx].cycle = newCycle;
+      if (newCycle === 'daily' || newCycle === 'workdays') state.flex[idx].max = Math.max(150, state.flex[idx].amount * 2);
+      if (newCycle === 'weekly') state.flex[idx].max = Math.max(800, state.flex[idx].amount * 2);
+      if (newCycle === 'monthly') state.flex[idx].max = Math.max(3000, state.flex[idx].amount * 2);
+      renderAllLists();
+    };
+
+    window.removeItem = function(category, idx) {
+      state[category].splice(idx, 1);
+      renderAllLists();
+    };
+
+    window.addItem = function(category) {
+      const defaults = {
+        income: { name: '新额外收入项', amount: 500, cycle: 'monthly', enabled: true },
+        fixed: { name: '新固定支出/会员', amount: 30, cycle: 'monthly', enabled: true },
+        sinking: { name: '新年度大额支出', amount: 2000, cycle: 'yearly', enabled: true }
+      };
+      state[category].push({ id: Date.now().toString(), ...defaults[category] });
+      renderAllLists();
+    };
+
+    window.addFlexItem = function() {
+      state.flex.push({
+        id: Date.now().toString(),
+        name: '新日常开销',
+        amount: 300,
+        cycle: 'monthly',
+        max: 1500,
+        enabled: true
+      });
+      renderAllLists();
+    };
+
+    window.quickAdd = function(category, name, amount, cycle) {
+      state[category].push({
+        id: Date.now().toString(),
+        name,
+        amount,
+        cycle,
+        enabled: true
+      });
+      renderAllLists();
+    };
+
+    window.quickAddFlex = function(name, amount, cycle, max) {
+      state.flex.push({
+        id: Date.now().toString(),
+        name,
+        amount,
+        cycle,
+        max,
+        enabled: true
+      });
+      renderAllLists();
+    };
+
+    // Goal input listeners
+    document.getElementById('currentSavingsInput').addEventListener('input', (e) => {
+      state.goal.currentSavings = Number(e.target.value) || 0;
+      recalculateTotals();
+    });
+    document.getElementById('targetAmountInput').addEventListener('input', (e) => {
+      state.goal.targetAmount = Number(e.target.value) || 0;
+      recalculateTotals();
+    });
+    document.getElementById('annualYieldInput').addEventListener('input', (e) => {
+      state.goal.annualYield = Number(e.target.value) || 0;
+      recalculateTotals();
+    });
+
+    document.getElementById('startupIncomeInput').addEventListener('input', (e) => {
+      state.startupMonthlyCash = Math.max(0, e.target.valueAsNumber || 0);
+      recalculateTotals();
+    });
+
+    document.getElementById('employerContributionInput').addEventListener('input', (e) => {
+      const amount = e.target.valueAsNumber;
+      state.employerMonthlyContribution = Number.isFinite(amount) && amount >= 0 ? amount : null;
+      recalculateTotals();
+    });
+
+    document.getElementById('employerHousingInput').addEventListener('input', (event) => {
+      const amount = event.target.valueAsNumber;
+      state.employerMonthlyHousing = Number.isFinite(amount) && amount >= 0 ? amount : 0;
+      recalculateTotals();
+    });
+
+    document.getElementById('payrollYear').addEventListener('change', (event) => {
+      if (event.target.validity.valid && Number.isInteger(event.target.valueAsNumber)) {
+        state.payroll.year = event.target.valueAsNumber;
+      }
+      syncPayrollControls();
+      recalculateTotals();
+    });
+
+    document.getElementById('payrollStart').addEventListener('change', (event) => {
+      if (event.target.value && event.target.validity.valid) {
+        state.payroll.start = event.target.value;
+      }
+      syncPayrollControls();
+      recalculateTotals();
+    });
+
+    document.getElementById('payrollDelay').addEventListener('change', (event) => {
+      state.payroll.delay = Number(event.target.value);
+      recalculateTotals();
+    });
+
+    document.getElementById('payrollFirstGross').addEventListener('change', (event) => {
+      const amount = event.target.valueAsNumber;
+      state.payroll.firstGross = Number.isFinite(amount) && amount >= 0 ? amount : null;
+      syncPayrollControls();
+      recalculateTotals();
+    });
+
+    document.getElementById('payrollRows').addEventListener('input', (event) => {
+      const period = event.target.dataset.salaryPeriod;
+      if (!period) return;
+      const amount = event.target.valueAsNumber;
+      if (Number.isFinite(amount) && amount >= 0) {
+        state.payroll.actual[period] = amount;
+      } else if (event.target.value === '') {
+        delete state.payroll.actual[period];
+      }
+      saveState();
+    });
+
+    // Export / Import / Reset
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const dataStr = JSON.stringify(state, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `苏州存钱看板备份_${dateStr}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('importBtn').addEventListener('click', () => {
+      document.getElementById('importFileInput').click();
+    });
+
+    document.getElementById('importFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const imported = JSON.parse(event.target.result);
+          if (imported && imported.fixed) {
+            const def = getDefaultState();
+            state = {
+              ...def,
+              ...imported,
+              suzhouSalary: { ...def.suzhouSalary, ...(imported.suzhouSalary || {}) },
+              goal: { ...def.goal, ...(imported.goal || {}) },
+              payroll: normalizePayroll(imported.payroll, def.payroll)
+            };
+            renderAllLists();
+          } else {
+            alert('备份文件格式不正确，请检查 JSON 文件。');
+          }
+        } catch (err) {
+          alert('读取备份文件失败：' + err.message);
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      if (confirm('确定要恢复苏州默认模板数据吗？你当前的修改会被覆盖（建议先导出备份）。')) {
+        state = getDefaultState();
+        renderAllLists();
+      }
+    });
+
+    // Modal Dialog with light-dismiss & Safari fallback
+    const subDialog = document.getElementById('subDialog');
+    const subForm = document.getElementById('subForm');
+
+    document.getElementById('openSubModalBtn').addEventListener('click', () => {
+      subForm.reset();
+      subDialog.showModal();
+    });
+
+    document.getElementById('closeSubDialogBtn').addEventListener('click', () => subDialog.close());
+    document.getElementById('cancelSubBtn').addEventListener('click', () => subDialog.close());
+
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      subDialog.addEventListener('click', (event) => {
+        if (event.target !== subDialog) return;
+        const rect = subDialog.getBoundingClientRect();
+        const isDialogContent = (
+          rect.top <= event.clientY &&
+          event.clientY <= rect.top + rect.height &&
+          rect.left <= event.clientX &&
+          event.clientX <= rect.left + rect.width
+        );
+        if (isDialogContent) return;
+        subDialog.close();
+      });
+    }
+
+    subForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('subNameInput').value.trim();
+      const amount = Number(document.getElementById('subAmountInput').value) || 0;
+      const cycle = document.getElementById('subCycleInput').value;
+      if (!name || amount <= 0) return;
+      quickAdd('fixed', name, amount, cycle);
+      subDialog.close();
+    });
+
+    // Sync aria-invalid with CSS :user-invalid state
+    const syncAria = (el) => {
+      if (el && el.matches) {
+        try {
+          el.setAttribute('aria-invalid', el.matches(':user-invalid') ? 'true' : 'false');
+        } catch (_) {}
+      }
+    };
+    document.addEventListener('blur', (e) => syncAria(e.target), true);
+    document.addEventListener('input', (e) => {
+      if (e.target && e.target.hasAttribute && e.target.hasAttribute('aria-invalid')) {
+        syncAria(e.target);
+      }
+    });
+
+    const parentOrigin = new URL(document.URL).origin;
+    window.addEventListener('message', event => {
+      if (event.source !== parent || event.origin !== parentOrigin || event.data?.type !== 'finance-load') return;
+      applying = true;
+      try {
+        state = event.data.state;
+        renderAllLists();
+        document.body.classList.add('ready');
+        if (event.data.jump) document.getElementById('payrollTitle').scrollIntoView();
+        document.getElementById('saveStatus').textContent = '加密同步状态见页面顶部';
+      } finally { applying = false; }
+    });
+  </script>
+</body>
+</html>

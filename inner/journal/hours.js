@@ -1,0 +1,798 @@
+const KIND_LABELS = Object.freeze({
+  opening: "期初",
+  overtime: "加班",
+  leave: "调休",
+});
+
+const KIND_VALUES = Object.freeze(["opening", "overtime", "leave"]);
+const CLAIM_VALUES = Object.freeze(["未标注", "未申报", "已申报", "已批准"]);
+const SCOPE_ALL = "all";
+const SCOPE_UNKNOWN = "unknown";
+
+let mountCount = 0;
+let generatedIdCount = 0;
+
+function pad2(value) {
+  return String(value).padStart(2, "0");
+}
+
+function currentMonth() {
+  const now = new Date();
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}`;
+}
+
+function currentDate() {
+  const now = new Date();
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+}
+
+function monthOf(date) {
+  if (typeof date !== "string") return "";
+  const match = /^(\d{4})-(\d{2})/.exec(date);
+  return match ? `${match[1]}-${match[2]}` : "";
+}
+
+function monthLabel(month) {
+  const match = /^(\d{4})-(\d{2})$/.exec(month);
+  if (!match) return month;
+  return `${match[1]}年${Number(match[2])}月`;
+}
+
+function isValidDate(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const [year, month, day] = date.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
+}
+
+function cloneRows(rows) {
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .filter((row) => row && typeof row === "object")
+    .map((row) => ({ ...row }));
+}
+
+function keyOf(id) {
+  return `${typeof id}:${String(id)}`;
+}
+
+function rowSignature(row) {
+  const keys = Object.keys(row).sort();
+  return JSON.stringify(keys.map((key) => [key, row[key]]));
+}
+
+function minutesOf(row) {
+  const value = Number(row.minutes);
+  return Number.isFinite(value) ? value : 0;
+}
+
+function formatDuration(totalMinutes) {
+  const value = Math.round(Number(totalMinutes) || 0);
+  const sign = value < 0 ? "-" : "";
+  const absolute = Math.abs(value);
+  const hours = Math.floor(absolute / 60);
+  const minutes = absolute % 60;
+
+  if (hours > 0 && minutes > 0) return `${sign}${hours} 小时 ${minutes} 分钟`;
+  if (hours > 0) return `${sign}${hours} 小时`;
+  return `${sign}${minutes} 分钟`;
+}
+
+function formatHoursValue(totalMinutes) {
+  const value = Number(totalMinutes);
+  if (!Number.isFinite(value)) return "";
+  return String(Number((value / 60).toFixed(6)));
+}
+
+function element(tagName, className, text) {
+  const node = document.createElement(tagName);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function makeOption(value, text) {
+  const option = document.createElement("option");
+  option.value = value;
+  option.textContent = text;
+  return option;
+}
+
+function makeNewId(rows) {
+  const existing = new Set(rows.map((row) => keyOf(row.id)));
+  if (typeof globalThis.crypto?.randomUUID === "function") {
+    return globalThis.crypto.randomUUID();
+  }
+
+  let id;
+  do {
+    generatedIdCount += 1;
+    id = `hours-${Date.now().toString(36)}-${generatedIdCount.toString(36)}`;
+  } while (existing.has(keyOf(id)));
+  return id;
+}
+
+function saveErrorMessage(error) {
+  const status =
+    error && (error.status ?? error.statusCode ?? error.response?.status);
+  const detail =
+    typeof error === "string"
+      ? error.trim()
+      : error && typeof error.message === "string"
+        ? error.message.trim()
+        : "";
+
+  if (status === 409 || /conflict|冲突|409/i.test(detail)) {
+    return "保存冲突：记录已在其他设备更新，当前输入已保留，请核对后重试。";
+  }
+  if (detail) return `保存失败：${detail}`;
+  return "保存失败，请重试。";
+}
+
+/**
+ * Mount the work-hours editor inside root.
+ *
+ * @param {HTMLDivElement} root
+ * @param {Array<object>} rows
+ * @param {(nextRows: Array<object>) => Promise<unknown>} onSave
+ * @returns {(nextRows: Array<object>) => void}
+ */
+export function mountHours(root, rows, onSave) {
+  if (!root || typeof root.replaceChildren !== "function") {
+    throw new TypeError("mountHours requires an empty root element.");
+  }
+
+  const prefix = `hours-${++mountCount}`;
+  const ids = {
+    title: `${prefix}-form-title`,
+    month: `${prefix}-month`,
+    date: `${prefix}-date`,
+    kind: `${prefix}-kind`,
+    hours: `${prefix}-hours`,
+    claim: `${prefix}-claim`,
+    note: `${prefix}-note`,
+  };
+
+  let stateRows = cloneRows(rows);
+  let selectedMonth = currentMonth();
+  let revision = 0;
+
+  let mode = "add";
+  let editingKey = null;
+  let editBaseSignature = "";
+  let editConflict = false;
+  let pendingAddId = null;
+  let saving = false;
+  let errorKind = "";
+  let editButtons = [];
+
+  const app = element("div", "hours-app");
+
+  const summary = element("section", "hours-summary");
+  const summaryTitle = element("h2", "hours-summary-title", "工时余额");
+  summaryTitle.id = `${prefix}-summary-title`;
+  summary.setAttribute("aria-labelledby", summaryTitle.id);
+
+  const balanceGrid = element("div", "hours-balance-grid");
+  const actualBalanceItem = element("div", "hours-balance-item");
+  actualBalanceItem.append(
+    element("span", "hours-balance-label", "实际余额"),
+  );
+  const actualBalanceValue = element("strong", "hours-balance-value");
+  actualBalanceItem.append(actualBalanceValue);
+
+  const plannedBalanceItem = element("div", "hours-balance-item");
+  plannedBalanceItem.append(
+    element("span", "hours-balance-label", "计划后余额"),
+  );
+  const plannedBalanceValue = element("strong", "hours-balance-value");
+  plannedBalanceItem.append(plannedBalanceValue);
+
+  balanceGrid.append(actualBalanceItem, plannedBalanceItem);
+  summary.append(summaryTitle, balanceGrid);
+
+  const monthly = element("section", "hours-monthly");
+  const filter = element("div", "hours-filter");
+  const monthLabelNode = element("label", "hours-filter-label", "月份筛选");
+  monthLabelNode.htmlFor = ids.month;
+  const monthSelect = element("select", "hours-month-select");
+  monthSelect.id = ids.month;
+  monthSelect.name = "month";
+  filter.append(monthLabelNode, monthSelect);
+
+  const stats = element("div", "hours-stats");
+  const overtimeStat = element("div", "hours-stat");
+  const overtimeLabel = element("span", "hours-stat-label");
+  const overtimeValue = element("strong", "hours-stat-value");
+  overtimeStat.append(overtimeLabel, overtimeValue);
+
+  const leaveStat = element("div", "hours-stat");
+  const leaveLabel = element("span", "hours-stat-label");
+  const leaveValue = element("strong", "hours-stat-value");
+  leaveStat.append(leaveLabel, leaveValue);
+  stats.append(overtimeStat, leaveStat);
+  monthly.append(filter, stats);
+
+  const history = element("section", "hours-history");
+  const historyTitle = element("h2", "hours-history-title", "历史记录");
+  history.append(historyTitle);
+
+  const table = element("table", "hours-history-table");
+  const tableHead = element("thead");
+  const headRow = element("tr");
+  for (const label of ["日期", "种类", "工时", "状态", "申报状态", "备注", "操作"]) {
+    const cell = element("th", "", label);
+    cell.scope = "col";
+    headRow.append(cell);
+  }
+  tableHead.append(headRow);
+  const tableBody = element("tbody");
+  table.append(tableHead, tableBody);
+
+  const emptyHistory = element("p", "hours-empty", "暂无记录");
+  emptyHistory.hidden = true;
+  history.append(table, emptyHistory);
+
+  const formSection = element("section", "hours-form-section");
+  formSection.setAttribute("aria-labelledby", ids.title);
+  const formTitle = element("h2", "hours-form-title", "新增工时");
+  formTitle.id = ids.title;
+
+  const form = element("form", "hours-form");
+  form.noValidate = true;
+  form.autocomplete = "off";
+
+  const formError = element("p", "hours-error");
+  formError.setAttribute("role", "alert");
+  formError.hidden = true;
+
+  const formSuccess = element("p", "hours-success");
+  formSuccess.setAttribute("role", "status");
+  formSuccess.setAttribute("aria-live", "polite");
+  formSuccess.hidden = true;
+
+  const dateField = element("div", "hours-field");
+  const dateLabel = element("label", "hours-label", "日期");
+  dateLabel.htmlFor = ids.date;
+  const dateInput = document.createElement("input");
+  dateInput.type = "date";
+  dateInput.id = ids.date;
+  dateInput.name = "date";
+  const dateHint = element("span", "hours-hint", "期初日期可留空");
+  dateHint.id = `${prefix}-date-hint`;
+  dateInput.setAttribute("aria-describedby", dateHint.id);
+  dateField.append(dateLabel, dateInput, dateHint);
+
+  const kindField = element("div", "hours-field");
+  const kindLabel = element("label", "hours-label", "种类");
+  kindLabel.htmlFor = ids.kind;
+  const kindSelect = element("select", "hours-select");
+  kindSelect.id = ids.kind;
+  kindSelect.name = "kind";
+  for (const value of KIND_VALUES) {
+    kindSelect.append(makeOption(value, KIND_LABELS[value]));
+  }
+  kindField.append(kindLabel, kindSelect);
+
+  const hoursField = element("div", "hours-field");
+  const hoursLabel = element("label", "hours-label", "小时");
+  hoursLabel.htmlFor = ids.hours;
+  const hoursInput = document.createElement("input");
+  hoursInput.type = "number";
+  hoursInput.step = "any";
+  hoursInput.min = "0.01";
+  hoursInput.inputMode = "decimal";
+  hoursInput.required = true;
+  hoursInput.id = ids.hours;
+  hoursInput.name = "hours";
+  const hoursHint = element("span", "hours-hint", "按分钟折算保存");
+  hoursHint.id = `${prefix}-hours-hint`;
+  hoursInput.setAttribute("aria-describedby", hoursHint.id);
+  hoursField.append(hoursLabel, hoursInput, hoursHint);
+
+  const plannedField = element("fieldset", "hours-fieldset");
+  const plannedLegend = element("legend", "hours-legend", "计划或已发生");
+  const actualChoice = element("label", "hours-radio-label");
+  const actualRadio = document.createElement("input");
+  actualRadio.type = "radio";
+  actualRadio.name = "planned";
+  actualRadio.value = "actual";
+  actualRadio.checked = true;
+  actualChoice.append(actualRadio, document.createTextNode("已发生"));
+
+  const plannedChoice = element("label", "hours-radio-label");
+  const plannedRadio = document.createElement("input");
+  plannedRadio.type = "radio";
+  plannedRadio.name = "planned";
+  plannedRadio.value = "planned";
+  plannedChoice.append(plannedRadio, document.createTextNode("计划"));
+  plannedField.append(plannedLegend, actualChoice, plannedChoice);
+
+  const claimField = element("div", "hours-field");
+  const claimLabel = element("label", "hours-label", "申报状态");
+  claimLabel.htmlFor = ids.claim;
+  const claimSelect = element("select", "hours-select");
+  claimSelect.id = ids.claim;
+  claimSelect.name = "claim";
+  for (const claim of CLAIM_VALUES) {
+    claimSelect.append(makeOption(claim, claim));
+  }
+  claimField.append(claimLabel, claimSelect);
+
+  const noteField = element("div", "hours-field");
+  const noteLabel = element("label", "hours-label", "备注");
+  noteLabel.htmlFor = ids.note;
+  const noteInput = document.createElement("textarea");
+  noteInput.id = ids.note;
+  noteInput.name = "note";
+  noteInput.rows = 2;
+  noteField.append(noteLabel, noteInput);
+
+  const actions = element("div", "hours-actions");
+  const submitButton = element("button", "hours-submit", "保存");
+  submitButton.type = "submit";
+  const cancelButton = element("button", "hours-cancel", "取消编辑");
+  cancelButton.type = "button";
+  cancelButton.hidden = true;
+  actions.append(submitButton, cancelButton);
+
+  form.append(
+    formError,
+    formSuccess,
+    dateField,
+    kindField,
+    hoursField,
+    plannedField,
+    claimField,
+    noteField,
+    actions,
+  );
+  formSection.append(formTitle, form);
+  app.append(summary, monthly, history, formSection);
+
+  function sumMinutes(filterFn, kinds = ["overtime", "leave"]) {
+    return stateRows.reduce((total, row) => {
+      if (!kinds.includes(row.kind)) return total;
+      if (!filterFn(row)) return total;
+      return total + minutesOf(row);
+    }, 0);
+  }
+
+  function inScope(row) {
+    if (selectedMonth === SCOPE_ALL) return true;
+    if (selectedMonth === SCOPE_UNKNOWN) return !row.date;
+    return monthOf(row.date) === selectedMonth;
+  }
+
+  function renderBalance() {
+    const opening = sumMinutes(() => true, ["opening"]);
+    const actualOvertime = sumMinutes((row) => !row.planned, ["overtime"]);
+    const actualLeave = sumMinutes((row) => !row.planned, ["leave"]);
+    const allOvertime = sumMinutes(() => true, ["overtime"]);
+    const allLeave = sumMinutes(() => true, ["leave"]);
+
+    actualBalanceValue.textContent = formatDuration(
+      opening + actualOvertime - actualLeave,
+    );
+    plannedBalanceValue.textContent = formatDuration(
+      opening + allOvertime - allLeave,
+    );
+  }
+
+  function renderMonthOptions() {
+    const months = new Set([currentMonth()]);
+    if (selectedMonth !== SCOPE_ALL && selectedMonth !== SCOPE_UNKNOWN) {
+      months.add(selectedMonth);
+    }
+
+    for (const row of stateRows) {
+      const month = monthOf(row.date);
+      if (month) months.add(month);
+    }
+
+    const ordered = [...months].sort((left, right) =>
+      right.localeCompare(left),
+    );
+    const options = [
+      makeOption(SCOPE_ALL, "全部月份"),
+      makeOption(SCOPE_UNKNOWN, "日期未知"),
+      ...ordered.map((month) => makeOption(month, monthLabel(month))),
+    ];
+
+    monthSelect.replaceChildren(...options);
+    monthSelect.value = selectedMonth;
+    if (!monthSelect.value) {
+      selectedMonth = SCOPE_ALL;
+      monthSelect.value = selectedMonth;
+    }
+  }
+
+  function selectedScopeLabel(kindLabel) {
+    if (selectedMonth === SCOPE_ALL) return `全部实际${kindLabel}`;
+    if (selectedMonth === SCOPE_UNKNOWN) return `未知日期实际${kindLabel}`;
+    if (selectedMonth === currentMonth()) return `本月实际${kindLabel}`;
+    return `${monthLabel(selectedMonth)}实际${kindLabel}`;
+  }
+
+  function renderStats() {
+    const scopeRows = stateRows.filter(inScope);
+    const overtime = scopeRows.reduce(
+      (total, row) =>
+        row.kind === "overtime" && !row.planned
+          ? total + minutesOf(row)
+          : total,
+      0,
+    );
+    const leave = scopeRows.reduce(
+      (total, row) =>
+        row.kind === "leave" && !row.planned ? total + minutesOf(row) : total,
+      0,
+    );
+
+    overtimeLabel.textContent = selectedScopeLabel("加班");
+    leaveLabel.textContent = selectedScopeLabel("调休");
+    overtimeValue.textContent = formatDuration(overtime);
+    leaveValue.textContent = formatDuration(leave);
+  }
+
+  function renderHistory() {
+    const fragment = document.createDocumentFragment();
+    editButtons = [];
+
+    for (const row of stateRows) {
+      if (!inScope(row)) continue;
+
+      const tr = element(
+        "tr",
+        row.planned
+          ? "hours-record hours-record--planned"
+          : "hours-record",
+      );
+
+      tr.append(
+        element(
+          "td",
+          "hours-record-date",
+          typeof row.date === "string" && row.date
+            ? row.date
+            : "日期未知",
+        ),
+      );
+
+      const kind = KIND_LABELS[row.kind] ?? String(row.kind ?? "");
+      tr.append(element("td", "hours-record-kind", kind));
+      tr.append(
+        element("td", "hours-record-minutes", formatDuration(minutesOf(row))),
+      );
+      tr.append(
+        element(
+          "td",
+          "hours-record-status",
+          row.planned ? "计划" : "已发生",
+        ),
+      );
+      tr.append(
+        element(
+          "td",
+          "hours-record-claim",
+          typeof row.claim === "string" ? row.claim : "",
+        ),
+      );
+      tr.append(
+        element(
+          "td",
+          "hours-record-note",
+          typeof row.note === "string" ? row.note : "",
+        ),
+      );
+
+      const actionCell = element("td", "hours-record-actions");
+      const editButton = element("button", "hours-edit", "编辑");
+      editButton.type = "button";
+      editButton.addEventListener("click", () => startEdit(row.id));
+      actionCell.append(editButton);
+      tr.append(actionCell);
+      fragment.append(tr);
+      editButtons.push(editButton);
+    }
+
+    tableBody.replaceChildren(fragment);
+    const isEmpty = tableBody.childElementCount === 0;
+    table.hidden = isEmpty;
+    emptyHistory.hidden = !isEmpty;
+  }
+
+  function refreshControls() {
+    submitButton.disabled = saving || editConflict;
+    submitButton.textContent = saving ? "保存中…" : "保存";
+    cancelButton.disabled = saving;
+    form.setAttribute("aria-busy", saving ? "true" : "false");
+    for (const button of editButtons) button.disabled = saving;
+  }
+
+  function render() {
+    renderBalance();
+    renderMonthOptions();
+    renderStats();
+    renderHistory();
+    refreshControls();
+  }
+
+  function clearError(onlyKind) {
+    if (onlyKind && errorKind !== onlyKind) return;
+    errorKind = "";
+    formError.textContent = "";
+    formError.hidden = true;
+  }
+
+  function clearMessages() {
+    clearError();
+    formSuccess.hidden = true;
+    formSuccess.textContent = "";
+  }
+
+  function showError(message, kind = "general") {
+    errorKind = kind;
+    formSuccess.hidden = true;
+    formSuccess.textContent = "";
+    formError.textContent = message;
+    formError.hidden = false;
+  }
+
+  function showSuccess(message) {
+    clearError();
+    formError.hidden = true;
+    formSuccess.textContent = message;
+    formSuccess.hidden = false;
+  }
+
+  function resetAddForm() {
+    mode = "add";
+    editingKey = null;
+    editBaseSignature = "";
+    editConflict = false;
+    pendingAddId = null;
+    formTitle.textContent = "新增工时";
+    cancelButton.hidden = true;
+    formSection.classList.remove("is-editing");
+    dateInput.value = currentDate();
+    kindSelect.value = "overtime";
+    hoursInput.value = "";
+    actualRadio.checked = true;
+    plannedRadio.checked = false;
+    claimSelect.value = "未标注";
+    noteInput.value = "";
+    dateInput.required = true;
+    refreshControls();
+  }
+
+  function setEditMode(row) {
+    if (saving) return;
+
+    mode = "edit";
+    editingKey = keyOf(row.id);
+    editBaseSignature = rowSignature(row);
+    editConflict = false;
+    pendingAddId = null;
+
+    formTitle.textContent = "编辑工时";
+    cancelButton.hidden = false;
+    formSection.classList.add("is-editing");
+
+    dateInput.value = typeof row.date === "string" ? row.date : "";
+    kindSelect.value = KIND_VALUES.includes(row.kind) ? row.kind : "overtime";
+    hoursInput.value = formatHoursValue(minutesOf(row));
+    actualRadio.checked = !row.planned;
+    plannedRadio.checked = Boolean(row.planned);
+    claimSelect.value = CLAIM_VALUES.includes(row.claim)
+      ? row.claim
+      : "未标注";
+    noteInput.value = typeof row.note === "string" ? row.note : "";
+    dateInput.required = kindSelect.value !== "opening";
+
+    clearMessages();
+    refreshControls();
+    dateInput.focus();
+  }
+
+  function startEdit(id) {
+    if (saving) return;
+    const row = stateRows.find((candidate) => keyOf(candidate.id) === keyOf(id));
+    if (!row) return;
+    setEditMode(row);
+  }
+
+  function findEditedRow() {
+    if (editingKey === null) return null;
+    return (
+      stateRows.find((row) => keyOf(row.id) === editingKey) ?? null
+    );
+  }
+
+  function hasStaleEdit() {
+    const row = findEditedRow();
+    return !row || rowSignature(row) !== editBaseSignature;
+  }
+
+  function readDraft() {
+    const date = dateInput.value;
+    const kind = kindSelect.value;
+    const claim = claimSelect.value;
+    const hoursText = hoursInput.value.trim();
+
+    if (!KIND_VALUES.includes(kind)) {
+      return { error: "请选择有效的工时种类。" };
+    }
+    if (date && !isValidDate(date)) {
+      return { error: "请选择有效的日期。" };
+    }
+    if (!date && kind !== "opening") {
+      return { error: "请选择日期；只有期初可以保留未知日期。" };
+    }
+    if (!CLAIM_VALUES.includes(claim)) {
+      return { error: "请选择有效的申报状态。" };
+    }
+    if (!hoursText) {
+      return { error: "请输入工时小时数。" };
+    }
+
+    const hours = Number(hoursText);
+    if (!Number.isFinite(hours) || hours <= 0) {
+      return { error: "请输入大于 0 的小时数。" };
+    }
+
+    const minutes = Math.round(hours * 60);
+    if (!Number.isSafeInteger(minutes) || minutes <= 0) {
+      return { error: "小时数过小，至少需要 1 分钟。" };
+    }
+
+    return {
+      draft: {
+        date,
+        kind,
+        minutes,
+        planned: plannedRadio.checked,
+        claim,
+        note: noteInput.value,
+      },
+    };
+  }
+
+  function buildNextRows(draft) {
+    if (mode === "edit") {
+      const index = stateRows.findIndex(
+        (row) => keyOf(row.id) === editingKey,
+      );
+      if (index < 0 || rowSignature(stateRows[index]) !== editBaseSignature) {
+        return { conflict: true };
+      }
+
+      const nextRows = stateRows.slice();
+      nextRows[index] = { ...stateRows[index], ...draft };
+      return { nextRows };
+    }
+
+    if (!pendingAddId) pendingAddId = makeNewId(stateRows);
+    return {
+      nextRows: [...stateRows, { id: pendingAddId, ...draft }],
+    };
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (saving) return;
+
+    clearMessages();
+
+    if (mode === "edit" && (editConflict || hasStaleEdit())) {
+      editConflict = true;
+      showError(
+        "记录冲突：这条记录已在其他设备更新，当前编辑内容已保留。请取消编辑后查看最新数据。",
+        "stale",
+      );
+      refreshControls();
+      return;
+    }
+
+    const parsed = readDraft();
+    if (parsed.error) {
+      showError(parsed.error, "validation");
+      return;
+    }
+
+    const built = buildNextRows(parsed.draft);
+    if (built.conflict) {
+      editConflict = true;
+      showError(
+        "记录冲突：这条记录已在其他设备更新，当前编辑内容已保留。请取消编辑后查看最新数据。",
+        "stale",
+      );
+      refreshControls();
+      return;
+    }
+
+    if (typeof onSave !== "function") {
+      showError("保存失败：保存服务不可用。", "save");
+      return;
+    }
+
+    const nextRows = built.nextRows;
+    const revisionAtSave = revision;
+    saving = true;
+    refreshControls();
+
+    try {
+      await onSave(cloneRows(nextRows));
+
+      if (revision !== revisionAtSave) {
+        if (mode === "edit" && hasStaleEdit()) editConflict = true;
+        showError(
+          "保存已确认，但保存期间数据已在其他设备更新。最新数据已显示，当前输入已保留，请核对。",
+          "concurrent",
+        );
+        return;
+      }
+
+      stateRows = nextRows;
+      revision += 1;
+      resetAddForm();
+      render();
+      showSuccess("保存成功。");
+    } catch (error) {
+      showError(saveErrorMessage(error), "save");
+    } finally {
+      saving = false;
+      refreshControls();
+    }
+  }
+
+  function updateRows(nextRows) {
+    stateRows = cloneRows(nextRows);
+    revision += 1;
+
+    if (mode === "edit") {
+      const stale = hasStaleEdit();
+      if (stale) {
+        editConflict = true;
+        showError(
+          "记录冲突：这条记录已在其他设备更新，当前编辑内容已保留。请取消编辑后查看最新数据。",
+          "stale",
+        );
+      } else if (editConflict) {
+        editConflict = false;
+        if (errorKind === "stale") clearError("stale");
+      }
+    }
+
+    render();
+  }
+
+  monthSelect.addEventListener("change", () => {
+    selectedMonth = monthSelect.value;
+    renderStats();
+    renderHistory();
+    refreshControls();
+  });
+
+  kindSelect.addEventListener("change", () => {
+    dateInput.required = kindSelect.value !== "opening";
+  });
+
+  form.addEventListener("submit", handleSubmit);
+
+  cancelButton.addEventListener("click", () => {
+    if (saving) return;
+    resetAddForm();
+    clearMessages();
+  });
+
+  resetAddForm();
+  render();
+  root.replaceChildren(app);
+
+  return updateRows;
+}
