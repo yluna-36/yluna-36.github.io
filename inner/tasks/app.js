@@ -234,6 +234,7 @@ function normalizeTask(raw) {
     priority,
     progressMode,
     manualProgress,
+    ...(raw?.meetingRequest ? {meetingRequest:raw.meetingRequest} : {}),
     ...(Array.isArray(raw?.calendarSlots) ? {calendarSlots:raw.calendarSlots} : {}),
     ...(raw?.calendarDeletePending ? {calendarDeletePending:true} : {}),
     lastCheckpoint: String(raw?.lastCheckpoint ?? '').trim(),
@@ -680,7 +681,68 @@ async function saveCalendarSlot(taskId, draft, previous) {
 
 const planner = createPlanner($('#calendar-planner'), {save:saveCalendarSlot, openTask:jumpToTask});
 
+function renderMeetingRequests() {
+  const container = $('#meeting-inbox');
+  const pending = state.tasks.filter(task => task.meetingRequest?.decision === 'pending');
+  container.hidden = pending.length === 0;
+  const rows = $('#meeting-requests');
+  rows.replaceChildren();
+  const time = new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  for (const task of pending) {
+    const request = task.meetingRequest;
+    const title = document.createElement('strong');
+    title.textContent = request.guest + ' 想约你';
+    const details = document.createElement('p');
+    const start = new Date(request.start), end = new Date(request.end);
+    details.textContent = time.format(start) + ' 至 ' + time.format(end) + '（北京时间）' + (request.note ? ' · '+request.note : '');
+    const row = document.createElement('article');
+    row.className = 'task-card';
+    row.append(title, details);
+    for (const [decision, label] of [['approved','同意并加入日历'],['declined','拒绝']]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = decision === 'approved' ? 'btn btn-primary' : 'btn btn-ghost';
+      button.textContent = label;
+      if (decision === 'approved' && start <= new Date()) {
+        button.disabled = true;
+        button.textContent = '预约时间已过';
+      }
+      button.onclick = () => decideMeeting(task.id, decision);
+      row.append(button);
+    }
+    rows.append(row);
+  }
+}
+
+async function decideMeeting(id, decision) {
+  const task = state.tasks.find(t => t.id === id);
+  const request = task?.meetingRequest;
+  if (request?.decision !== 'pending') return;
+  const approved = decision === 'approved';
+  if (approved && Date.parse(request.start) <= Date.now()) {
+    renderAll(); showToast('预约时间已过', 'error'); return;
+  }
+  const previous = structuredClone(task);
+  request.decision = decision;
+  task.updatedAt = new Date().toISOString();
+  task.lastCheckpoint = approved ? '已同意预约' : '已拒绝预约';
+  if (approved) {
+    task.status = 'active';
+    task.calendarSlots = [{id:request.id,title:task.title,start:request.start,end:request.end,deleted:false}];
+  }
+  renderAll();
+  try {
+    await enqueuePush();
+    showToast(approved ? '已同意，将由 Mac 写入苹果日历' : '已拒绝预约', 'success');
+  } catch (err) {
+    if (!err.isConflict) Object.assign(task, previous, {calendarSlots:previous.calendarSlots || []});
+    renderAll();
+    showToast(err.message, 'error');
+  }
+}
+
 function renderAll() {
+  renderMeetingRequests();
   planner(state.tasks, state.availability);
   renderApiStatus();
   renderKPIs();
@@ -2217,7 +2279,7 @@ function bindEvents() {
     if (state.unlocked && !journalTopic && document.visibilityState === 'visible') {
       pullCloud({silent:true, passive:true}).catch(() => {});
     }
-  }, 45000);
+  }, 300000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.unlocked) {
       const now = Date.now();
