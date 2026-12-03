@@ -148,6 +148,7 @@
             <button type="button" class="tab-btn" data-status="blocked" role="tab" aria-selected="false">卡住了 <span class="tab-count tabular" data-count="blocked">0</span></button>
             <button type="button" class="tab-btn" data-status="paused" role="tab" aria-selected="false">已暂停 <span class="tab-count tabular" data-count="paused">0</span></button>
             <button type="button" class="tab-btn" data-status="done" role="tab" aria-selected="false">已完成 <span class="tab-count tabular" data-count="done">0</span></button>
+            <button type="button" class="tab-btn" data-status="cancelled" role="tab" aria-selected="false">已取消 <span class="tab-count tabular" data-count="cancelled">0</span></button>
           </div>
 
           <div class="toolbar-right">
@@ -206,6 +207,7 @@
               <option value="blocked">卡住了</option>
               <option value="paused">已暂停</option>
               <option value="done">已完成</option>
+              <option value="cancelled">已取消</option>
             </select>
           </div>
         </div>
@@ -353,19 +355,20 @@
   <!-- Dialog 3: AI Casual Progress Update -->
   <dialog id="dialog-ai-update" closedby="any" aria-labelledby="dialog-update-title" class="modal modal-lg">
     <div class="modal-header">
-      <h1 id="dialog-update-title" class="modal-title">碎碎念自动更新进度</h1>
+      <h1 id="dialog-update-title" class="modal-title">碎碎念 · 新建或更新任务</h1>
       <button type="button" class="btn-close" data-close-dialog="dialog-ai-update" aria-label="关闭窗口">✕</button>
     </div>
     <div class="modal-body">
       <div class="form-field">
-        <label for="update-target-task">指定更新对象（可选，默认自动匹配）</label>
+        <label for="update-target-task">指定新建或更新的对象（可选，默认自动匹配）</label>
         <select id="update-target-task">
           <option value="">自动识别匹配的任务</option>
+          <option value="__new__">仅新建任务</option>
         </select>
       </div>
       <div class="form-field">
-        <label for="update-note">随手写一段刚刚做了什么、卡在哪、下次要干嘛 <span class="req">*</span></label>
-        <textarea id="update-note" rows="4" autofocus placeholder="例如：今天把 Bonjour 介绍词定下来了，也填进了手机里，还差最后核对链接。"></textarea>
+        <label for="update-note">随手写一段刚刚做了什么、卡在哪、下次要干嘛（可更新已有任务，也可新建任务） <span class="req">*</span></label>
+        <textarea id="update-note" rows="4" autofocus placeholder="例如：Bonjour 介绍词已定稿并填进手机，还差最后核对链接（更新）；另外新建「整理旅行照片」，先把素材收进一个文件夹（新建）。"></textarea>
       </div>
       <div class="inline-action-row">
         <button type="button" id="btn-run-update" class="btn btn-primary">✦ 解析进度变更</button>

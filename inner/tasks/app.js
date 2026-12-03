@@ -5,7 +5,7 @@ const VAULT_STORAGE_KEY = 'task_hub_vault_key_v1';
 const DEFAULT_BASE_URL = 'https://api.openai-next.com/v1';
 const DEFAULT_MODEL = 'gpt-4.1-mini';
 
-const VALID_STATUSES = new Set(['active', 'blocked', 'paused', 'done', 'archived']);
+const VALID_STATUSES = new Set(['active', 'blocked', 'paused', 'done', 'cancelled', 'archived']);
 const VALID_PRIORITIES = new Set(['high', 'medium', 'low']);
 
 const STATUS_LABELS = {
@@ -13,6 +13,7 @@ const STATUS_LABELS = {
   blocked: '卡住了',
   paused: '已暂停',
   done: '已完成',
+  cancelled: '已取消',
   archived: '已归档',
 };
 
@@ -51,6 +52,9 @@ const state = {
   breakdownSteps: [],
   breakdownReady: false,
   pendingUpdateChanges: [],
+  updateRequest: 0,
+  updatePreviewRev: null,
+  applyingUpdate: false,
   confirmResolver: null,
   syncQueue: Promise.resolve(),
   lastVisibilityPullAt: 0,
@@ -232,6 +236,10 @@ function normalizeTask(raw) {
     createdAt: typeof raw?.createdAt === 'string' && !Number.isNaN(Date.parse(raw.createdAt)) ? raw.createdAt : now,
     updatedAt: typeof raw?.updatedAt === 'string' && !Number.isNaN(Date.parse(raw.updatedAt)) ? raw.updatedAt : now,
   };
+}
+
+function isOpenTask(task) {
+  return task.status === 'active' || task.status === 'blocked' || task.status === 'paused';
 }
 
 function computeProgress(task) {
@@ -656,18 +664,19 @@ function renderKPIs() {
   const visible = state.tasks.filter((t) => t.status !== 'archived');
   const active = visible.filter((t) => t.status === 'active');
   const done = visible.filter((t) => t.status === 'done');
-  const openTasks = visible.filter((t) => t.status !== 'done');
+  const openTasks = visible.filter(isOpenTask);
 
   let totalSteps = 0;
   let doneSteps = 0;
   for (const t of visible) {
+    if (t.status === 'cancelled') continue;
     totalSteps += t.steps.length;
     doneSteps += t.steps.filter((s) => s.done).length;
   }
 
   const avgProgress = openTasks.length > 0
     ? Math.round(openTasks.reduce((acc, t) => acc + computeProgress(t), 0) / openTasks.length)
-    : (visible.length > 0 ? 100 : 0);
+    : (done.length > 0 ? 100 : 0);
 
   const attentionCount = visible.filter(
     (t) => t.status === 'blocked' || (t.status === 'active' && daysSince(t.updatedAt) >= 3)
@@ -700,13 +709,19 @@ function renderBriefing() {
     return;
   }
 
-  titleEl.textContent = b.headline || '当前断点续做简报';
+  const openIds = new Set(state.tasks.filter(isOpenTask).map((task) => task.id));
+  const savedActions = Array.isArray(b.topActions) ? b.topActions : [];
+  const savedBlockers = Array.isArray(b.blockers) ? b.blockers : [];
+  const actions = savedActions.filter((item) => openIds.has(item?.taskId));
+  const blockers = savedBlockers.filter((item) => openIds.has(item?.taskId));
+  const hasOutdatedItems = actions.length !== savedActions.length || blockers.length !== savedBlockers.length;
+  titleEl.textContent = hasOutdatedItems ? '任务状态已变更，可刷新简报' : b.headline || '当前断点续做简报';
   timeEl.textContent = b.generatedAt ? `更新于 ${formatRelativeTime(b.generatedAt)}` : '';
 
   const parts = [];
-  if (Array.isArray(b.topActions) && b.topActions.length > 0) {
+  if (actions.length > 0) {
     parts.push('<div class="briefing-actions-grid">');
-    for (const act of b.topActions) {
+    for (const act of actions) {
       parts.push(`
         <button type="button" class="briefing-focus-card" data-jump-task="${escapeHtml(act.taskId)}">
           <div class="bf-head">
@@ -720,12 +735,12 @@ function renderBriefing() {
     }
     parts.push('</div>');
   } else {
-    parts.push('<div class="briefing-empty">当前没有需要优先推进的未完成任务。</div>');
+    parts.push('<div class="briefing-empty">当前简报没有待推进事项。</div>');
   }
 
-  if (Array.isArray(b.blockers) && b.blockers.length > 0) {
+  if (blockers.length > 0) {
     parts.push('<div class="briefing-blockers">');
-    for (const blk of b.blockers) {
+    for (const blk of blockers) {
       parts.push(`
         <div class="briefing-blocker-item">
           <div>
@@ -751,6 +766,7 @@ function renderFilterCountsAndCategories() {
     blocked: visible.filter((t) => t.status === 'blocked').length,
     paused: visible.filter((t) => t.status === 'paused').length,
     done: visible.filter((t) => t.status === 'done').length,
+    cancelled: visible.filter((t) => t.status === 'cancelled').length,
   };
 
   for (const [key, val] of Object.entries(counts)) {
@@ -787,7 +803,7 @@ function renderFilterCountsAndCategories() {
 
 function getFilteredTasks() {
   const q = state.search.trim().toLowerCase();
-  const statusWeight = { blocked: 0, active: 1, paused: 2, done: 3, archived: 4 };
+  const statusWeight = { blocked: 0, active: 1, paused: 2, done: 3, cancelled: 4 };
   const prioWeight = { high: 0, medium: 1, low: 2 };
 
   return state.tasks
@@ -823,7 +839,7 @@ function renderTaskList() {
     listEl.innerHTML = `
       <div class="empty-state">
         <h3>当前筛选下没有任务</h3>
-        <p>可以用右上角「+ AI 拆解」丢一句话自动拆步骤，或点「+ 手动新建」开始记录进度。</p>
+        <p>可以用「碎碎念更新」说出新任务，或点「+ 手动新建」。</p>
       </div>
     `;
     return;
@@ -840,13 +856,7 @@ function renderTaskList() {
           ? `${doneSteps}/${totalSteps} · ${pct}%`
           : `${pct}%`;
 
-      const fillClass = task.status === 'done'
-        ? 'is-done'
-        : task.status === 'blocked'
-          ? 'is-blocked'
-          : task.status === 'paused'
-            ? 'is-paused'
-            : '';
+      const fillClass = `is-${escapeHtml(task.status)}`;
 
       const staleDays = daysSince(task.updatedAt);
       const isStale = task.status === 'active' && staleDays >= 3;
@@ -902,7 +912,7 @@ function renderTaskList() {
               <span class="cp-tag cp-tag-next">下一步</span>
               <span class="cp-text ${task.nextAction ? '' : 'cp-empty'}">${escapeHtml(task.nextAction || '未设定下一步最小动作')}</span>
             </div>
-            ${task.blocker ? `
+            ${task.blocker && task.status !== 'cancelled' ? `
               <div class="cp-line">
                 <span class="cp-tag cp-tag-blocker">当前卡点</span>
                 <span class="cp-text">${escapeHtml(task.blocker)}</span>
@@ -922,7 +932,7 @@ function renderTaskList() {
                 编辑详情
               </button>
             </div>
-            ${task.status !== 'done'
+            ${isOpenTask(task)
               ? `<button type="button" class="btn btn-ghost btn-xs" data-complete-task="${escapeHtml(task.id)}">✓ 标记完成</button>`
               : `<button type="button" class="btn btn-ghost btn-xs" data-reopen-task="${escapeHtml(task.id)}">↺ 恢复进行</button>`}
           </div>
@@ -1369,11 +1379,27 @@ async function saveBreakdownTask() {
 /* =========================================================
    Dialog 3: AI Casual Progress Update
    ========================================================= */
+const NEW_NOTE_TASK = '__new__';
+
+function resetUpdatePreview() {
+  state.updateRequest++;
+  state.updatePreviewRev = null;
+  state.pendingUpdateChanges = [];
+  $('#btn-run-update').disabled = false;
+  $('#btn-apply-update').disabled = true;
+  $('#update-preview').hidden = true;
+  $('#update-changes-list').innerHTML = '';
+  $('#update-status').textContent = '';
+  $('#update-status').className = 'hint-text';
+}
+
 function openUpdateDialog(preselectTaskId = '') {
+  if (state.applyingUpdate) return;
   const sel = $('#update-target-task');
   const candidates = state.tasks.filter((t) => t.status !== 'archived');
   sel.innerHTML = [
-    '<option value="">自动识别匹配的任务</option>',
+    '<option value="">自动识别（新建或更新）</option>',
+    `<option value="${NEW_NOTE_TASK}">仅新建任务</option>`,
     ...candidates.map(
       (t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.title)}（${escapeHtml(STATUS_LABELS[t.status] || t.status)}）</option>`
     ),
@@ -1381,16 +1407,15 @@ function openUpdateDialog(preselectTaskId = '') {
   sel.value = preselectTaskId || '';
 
   $('#update-note').value = '';
-  $('#update-status').textContent = '';
-  $('#update-status').className = 'hint-text';
-  $('#update-preview').hidden = true;
-  $('#update-changes-list').innerHTML = '';
-  $('#btn-apply-update').disabled = true;
-  state.pendingUpdateChanges = [];
+  resetUpdatePreview();
   $('#dialog-ai-update').showModal();
 }
 
 async function runAiProgressUpdate() {
+  if (state.applyingUpdate) return;
+  resetUpdatePreview();
+  const request = state.updateRequest;
+  const baseRev = state.rev;
   const note = $('#update-note').value.trim();
   if (!note) {
     showToast('先写一段进度碎碎念吧', 'error');
@@ -1398,15 +1423,10 @@ async function runAiProgressUpdate() {
   }
 
   const targetTaskId = $('#update-target-task').value || '';
-  let candidateTasks = state.tasks.filter((t) => t.status !== 'archived');
-  if (targetTaskId) {
-    candidateTasks = candidateTasks.filter((t) => t.id === targetTaskId);
-  } else {
-    const nonDone = candidateTasks.filter((t) => t.status !== 'done');
-    if (nonDone.length > 0) candidateTasks = nonDone;
-  }
-  if (candidateTasks.length === 0) {
-    showToast('没有可匹配更新的任务，请先新建任务', 'error');
+  const allowCreate = !targetTaskId || targetTaskId === NEW_NOTE_TASK;
+  const candidateTasks = state.tasks.filter((t) => t.status !== 'archived' && (!targetTaskId || t.id === targetTaskId));
+  if (!allowCreate && !candidateTasks.length) {
+    showToast('指定的任务已不可用，请重新选择', 'error');
     return;
   }
 
@@ -1428,15 +1448,15 @@ async function runAiProgressUpdate() {
   }));
 
   const systemPrompt = [
-    '你是个人任务中控台的进度同步助手。用户会口述或粘贴一段随手写的进度更新（碎碎念）。',
-    '你需要对照任务列表，识别这次更新对应哪个（或哪些）任务，并精准生成状态变更建议。',
-    '严格规则：',
-    '1. 只能使用任务列表里真实存在的 taskId 和 step.id，绝对不要编造 ID。',
-    '2. 只有当用户的描述明确表明某一步已完成时，才把它的 id 放进 completedStepIds；只有明确说某一步没完成/需要重做时，才放进 uncompletedStepIds。',
-    '3. 如果用户提到了原清单里没有的新增子步骤，可以放到 newSteps（字符串数组）。',
-    '4. 必须更新 lastCheckpoint 和 nextAction。',
-    '5. 若卡住则 status 设为 "blocked" 并写清 blocker；全部做完设为 "done" 并置空 blocker；恢复推进设为 "active"；不改状态可省略 status。',
-    '6. 只输出一个合法 JSON 对象：{"summary":"...","changes":[{"taskId":"...","matchedReason":"...","completedStepIds":[],"uncompletedStepIds":[],"newSteps":[],"status":"","lastCheckpoint":"...","nextAction":"...","blocker":"","logNote":"..."}]}',
+    '根据用户这段碎碎念，把明确要新建的事项和已有任务的进度更新整理成待确认的建议。',
+    targetTaskId === NEW_NOTE_TASK ? '用户选择了仅新建任务。把清楚描述的待办整理为 newTasks，changes 留空。'
+      : allowCreate ? '自动识别模式：一句话可同时更新旧任务和新增独立待办。优先匹配已有任务，相关子步骤归入原任务。'
+        : '用户指定了一个目标任务，只能更新该任务，newTasks 留空。',
+    '对闲聊、含糊的指代或无法定位的旧任务更新返回空建议。新任务必须有具体目标和清楚的待办意图，不要把未匹配的进度更新猜成新任务。',
+    'changes 每个任务仅一项。只使用列表中的 taskId 和步骤 ID。明确完成或重做的步骤分别放入 completedStepIds 和 uncompletedStepIds。额外的待办步骤写入 newSteps。',
+    '已取消、放弃或确定不再做的任务设 cancelled；仍想做但遇到阻碍用 blocked 并写 blocker；暂缓再做用 paused；全部完成用 done；恢复用 active。决定取消整项任务要区别于取消其中一个步骤。已结束的任务只有在用户明确提到时才更新。',
+    '仅提供有根据的 lastCheckpoint、nextAction、blocker、status。恢复、完成或取消可将原卡点清空。newTasks 中 title 必填，steps 是待做步骤标题的字符串数组，不生成任何 ID。',
+    '只输出一个 JSON 对象：{"summary":"...","changes":[{"taskId":"...","matchedReason":"...","completedStepIds":[],"uncompletedStepIds":[],"newSteps":[],"logNote":"..."}],"newTasks":[{"title":"...","category":"...","priority":"medium","status":"active","steps":[],"nextAction":"..."}]}',
   ].join('\n');
 
   try {
@@ -1446,18 +1466,31 @@ async function runAiProgressUpdate() {
         { role: 'user', content: `当前任务列表：\n${JSON.stringify(compactTasks, null, 2)}\n\n用户最新进度描述：\n${note}` },
       ],
       jsonMode: true,
-      maxTokens: 1600,
+      maxTokens: 2800,
       temperature: 0.2,
     });
 
+    if (request !== state.updateRequest) return;
+    if (state.rev !== baseRev) throw new Error('任务清单已有更新，请重新解析这段碎碎念。');
     const parsed = extractJsonObject(result.content);
     const taskMap = new Map(candidateTasks.map((t) => [t.id, t]));
     const rawChanges = Array.isArray(parsed?.changes) ? parsed.changes : [];
+    const textOrBlank = (v) => typeof v === 'string' ? v.trim() : '';
+    const titleKey = (title) => title.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+    const uniqueSteps = (input, existing = []) => {
+      const seen = new Set(existing.map(titleKey));
+      return (Array.isArray(input) ? input : []).map(textOrBlank).filter((s) => {
+        if (!s || seen.has(titleKey(s))) return false;
+        seen.add(titleKey(s));
+        return true;
+      });
+    };
 
     const validatedChanges = [];
     for (const ch of rawChanges) {
       const realTask = taskMap.get(ch?.taskId);
       if (!realTask) continue;
+      taskMap.delete(realTask.id);
       const stepIdSet = new Set(realTask.steps.map((s) => s.id));
       const completedStepIds = Array.isArray(ch.completedStepIds)
         ? [...new Set(ch.completedStepIds.filter((id) => stepIdSet.has(id)))]
@@ -1465,12 +1498,11 @@ async function runAiProgressUpdate() {
       const uncompletedStepIds = Array.isArray(ch.uncompletedStepIds)
         ? [...new Set(ch.uncompletedStepIds.filter((id) => stepIdSet.has(id) && !completedStepIds.includes(id)))]
         : [];
-      const newSteps = Array.isArray(ch.newSteps)
-        ? ch.newSteps.map((s) => String(s ?? '').trim()).filter(Boolean).slice(0, 6)
-        : [];
-      const status = VALID_STATUSES.has(ch.status) ? ch.status : null;
+      const newSteps = uniqueSteps(ch.newSteps, realTask.steps.map((s) => s.title));
+      const status = VALID_STATUSES.has(ch.status) && ch.status !== 'archived' ? ch.status : null;
 
       validatedChanges.push({
+        kind: 'update',
         taskId: realTask.id,
         taskTitle: realTask.title,
         matchedReason: String(ch.matchedReason ?? '').trim(),
@@ -1480,18 +1512,46 @@ async function runAiProgressUpdate() {
         status,
         lastCheckpoint: String(ch.lastCheckpoint ?? realTask.lastCheckpoint).trim(),
         nextAction: String(ch.nextAction ?? realTask.nextAction).trim(),
-        blocker: typeof ch.blocker === 'string' ? ch.blocker.trim() : realTask.blocker,
+        blocker: status === 'cancelled' ? '' : typeof ch.blocker === 'string' ? ch.blocker.trim() : realTask.blocker,
         logNote: String(ch.logNote ?? note).trim().slice(0, 200),
         selected: true,
       });
     }
 
+    const seenTitles = new Set(state.tasks.filter((t) => t.status !== 'archived').map((t) => titleKey(t.title)));
+    let duplicates = 0;
+    for (const draft of allowCreate && Array.isArray(parsed?.newTasks) ? parsed.newTasks : []) {
+      const title = textOrBlank(draft?.title);
+      if (!title || draft.taskId || draft.id) continue;
+      const key = titleKey(title);
+      if (seenTitles.has(key)) {
+        duplicates++;
+        continue;
+      }
+      seenTitles.add(key);
+      validatedChanges.push({
+        kind: 'create',
+        taskTitle: title,
+        category: textOrBlank(draft.category) || '默认',
+        priority: VALID_PRIORITIES.has(draft.priority) ? draft.priority : 'medium',
+        status: VALID_STATUSES.has(draft.status) && draft.status !== 'archived' ? draft.status : 'active',
+        lastCheckpoint: textOrBlank(draft.lastCheckpoint),
+        nextAction: textOrBlank(draft.nextAction),
+        blocker: draft.status === 'cancelled' ? '' : textOrBlank(draft.blocker),
+        completedStepIds: [],
+        uncompletedStepIds: [],
+        newSteps: uniqueSteps(draft.steps),
+        logNote: textOrBlank(draft.logNote) || '通过碎碎念新建任务',
+        selected: true,
+      });
+    }
+    state.updatePreviewRev = baseRev;
     state.pendingUpdateChanges = validatedChanges;
     $('#update-summary-text').textContent = String(parsed?.summary ?? '变更预览').trim();
     const listEl = $('#update-changes-list');
 
     if (validatedChanges.length === 0) {
-      listEl.innerHTML = '<div class="hint-text">AI 没有在现有任务里找到明确匹配项。你可以先在上方下拉框手动指定目标任务后重试。</div>';
+      listEl.innerHTML = '<div class="hint-text">没有可应用的建议。可以补充任务名称和具体要做的事，再次解析。</div>';
       $('#btn-apply-update').disabled = true;
     } else {
       listEl.innerHTML = validatedChanges
@@ -1499,6 +1559,7 @@ async function runAiProgressUpdate() {
           const task = state.tasks.find((t) => t.id === ch.taskId);
           const stepTitleById = (sid) => task?.steps.find((s) => s.id === sid)?.title || sid;
           const lines = [];
+          if (ch.kind === 'create') lines.push(`<div>分类：${escapeHtml(ch.category)} · ${escapeHtml(PRIORITY_LABELS[ch.priority])}</div>`);
           if (ch.matchedReason) lines.push(`<div>匹配依据：${escapeHtml(ch.matchedReason)}</div>`);
           if (ch.completedStepIds.length > 0) {
             lines.push(`<div class="diff-pill-done">✓ 将勾选完成：${ch.completedStepIds.map((id) => escapeHtml(stepTitleById(id))).join('、')}</div>`);
@@ -1519,7 +1580,7 @@ async function runAiProgressUpdate() {
               <div class="diff-card-head">
                 <label class="diff-card-toggle">
                   <input type="checkbox" data-change-idx="${idx}" checked>
-                  <span>${escapeHtml(ch.taskTitle)}</span>
+                  <span>${ch.kind === 'create' ? '新建' : '更新'} · ${escapeHtml(ch.taskTitle)}</span>
                 </label>
               </div>
               <div class="diff-lines">${lines.join('')}</div>
@@ -1532,16 +1593,24 @@ async function runAiProgressUpdate() {
 
     $('#update-preview').hidden = false;
     statusEl.className = 'hint-text is-ok';
-    statusEl.textContent = validatedChanges.length > 0 ? `识别到 ${validatedChanges.length} 个任务变更，请核对后应用` : '未匹配到任务';
+    statusEl.textContent = validatedChanges.length ? `识别到 ${validatedChanges.length} 项建议，请核对后应用` : '没有可应用的建议';
+    if (duplicates) statusEl.textContent += `（已跳过 ${duplicates} 项同名任务）`;
   } catch (err) {
+    if (request !== state.updateRequest) return;
     statusEl.className = 'hint-text is-error';
     statusEl.textContent = err.message;
   } finally {
-    btn.disabled = false;
+    if (request === state.updateRequest) btn.disabled = false;
   }
 }
 
 async function applyAiProgressUpdates() {
+  if (state.applyingUpdate) return;
+  if (state.rev !== state.updatePreviewRev) {
+    resetUpdatePreview();
+    showToast('任务清单已有更新，请重新解析这段碎碎念。', 'error');
+    return;
+  }
   const chosen = state.pendingUpdateChanges.filter((c) => c.selected);
   if (chosen.length === 0) {
     showToast('请至少勾选一条要应用的变更', 'error');
@@ -1550,10 +1619,31 @@ async function applyAiProgressUpdates() {
 
   const btn = $('#btn-apply-update');
   btn.disabled = true;
+  state.applyingUpdate = true;
+  $('#btn-run-update').disabled = true;
+  $('#update-note').disabled = true;
+  $('#update-target-task').disabled = true;
   const snapshot = structuredClone(state.tasks);
+  const previousExpanded = new Set(state.expandedTaskIds);
   const now = new Date().toISOString();
 
   for (const ch of chosen) {
+    if (ch.kind === 'create') {
+      const task = normalizeTask({
+        title: ch.taskTitle,
+        category: ch.category,
+        priority: ch.priority,
+        status: ch.status,
+        lastCheckpoint: ch.lastCheckpoint,
+        nextAction: ch.nextAction,
+        blocker: ch.blocker,
+        steps: ch.newSteps.map((title) => ({ title })),
+        logs: [{ note: ch.logNote, at: now, source: 'ai' }],
+      });
+      state.tasks.unshift(task);
+      state.expandedTaskIds.add(task.id);
+      continue;
+    }
     const idx = state.tasks.findIndex((t) => t.id === ch.taskId);
     if (idx === -1) continue;
     const task = state.tasks[idx];
@@ -1587,15 +1677,24 @@ async function applyAiProgressUpdates() {
   try {
     await enqueuePush();
     $('#dialog-ai-update').close('applied');
-    showToast(`已成功更新并同步 ${chosen.length} 个任务`, 'success');
+    resetUpdatePreview();
+    showToast(`已应用并同步 ${chosen.length} 项任务变更`, 'success');
   } catch (err) {
     if (!err.isConflict) {
       state.tasks = snapshot;
+      state.expandedTaskIds = previousExpanded;
       setSaveBadge('同步失败');
       renderAll();
+      btn.disabled = !state.pendingUpdateChanges.some((ch) => ch.selected);
+    } else {
+      resetUpdatePreview();
     }
     showToast(err.message, 'error');
-    btn.disabled = false;
+  } finally {
+    state.applyingUpdate = false;
+    $('#btn-run-update').disabled = false;
+    $('#update-note').disabled = false;
+    $('#update-target-task').disabled = false;
   }
 }
 
@@ -1609,7 +1708,7 @@ async function generateBriefing() {
   btn.textContent = '分析中...';
 
   try {
-    const openTasks = state.tasks.filter((t) => t.status !== 'archived' && t.status !== 'done');
+    const openTasks = state.tasks.filter(isOpenTask);
     if (openTasks.length === 0) {
       state.briefing = {
         generatedAt: new Date().toISOString(),
@@ -1656,7 +1755,7 @@ async function generateBriefing() {
     });
 
     const parsed = extractJsonObject(result.content);
-    const taskMap = new Map(openTasks.map((t) => [t.id, t]));
+    const taskMap = new Map(state.tasks.filter(isOpenTask).map((t) => [t.id, t]));
 
     const topActions = Array.isArray(parsed?.topActions)
       ? parsed.topActions
@@ -2153,9 +2252,12 @@ function bindEvents() {
 
   $('#btn-run-update').addEventListener('click', runAiProgressUpdate);
   $('#btn-apply-update').addEventListener('click', applyAiProgressUpdates);
+  $('#update-note').addEventListener('input', resetUpdatePreview);
+  $('#update-target-task').addEventListener('change', resetUpdatePreview);
+  $('#dialog-ai-update').addEventListener('close', resetUpdatePreview);
   $('#update-changes-list').addEventListener('change', (e) => {
     const cb = e.target.closest('input[data-change-idx]');
-    if (!cb) return;
+    if (!cb || state.applyingUpdate) return;
     const idx = Number(cb.dataset.changeIdx);
     if (state.pendingUpdateChanges[idx]) state.pendingUpdateChanges[idx].selected = cb.checked;
     $('#btn-apply-update').disabled = !state.pendingUpdateChanges.some((c) => c.selected);
