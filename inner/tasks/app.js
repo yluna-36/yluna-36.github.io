@@ -3,6 +3,9 @@
 const FIREBASE_ORIGIN = 'https://yluna-meet-20261124-default-rtdb.asia-southeast1.firebasedatabase.app';
 const VAULT_STORAGE_KEY = 'task_hub_vault_key_v1';
 const DEFAULT_BASE_URL = 'https://api.openai-next.com/v1';
+const journalAssistant = new URLSearchParams(location.search).has('assistant') && parent !== window
+  ? await import('./journal-assistant.js') : null;
+const journalTopic = journalAssistant?.assistantTopic();
 const DEFAULT_MODEL = 'gpt-4.1-mini';
 
 const VALID_STATUSES = new Set(['active', 'blocked', 'paused', 'done', 'cancelled', 'archived']);
@@ -2063,7 +2066,14 @@ async function unlockWithToken(token, remember = true) {
   } catch {}
 
   $('#unlock-view').hidden = true;
-  $('#app-view').hidden = false;
+  $('#app-view').hidden = Boolean(journalTopic);
+  if (journalTopic) {
+    journalAssistant.showAssistant(journalTopic, async messages => {
+      await pullCloud({silent:true});
+      if (!state.apiConfig.apiKey) throw Error('请先在任务中控台设置 AI 服务。');
+      return (await callOpenAIChat({messages})).content;
+    });
+  }
   renderAll();
 }
 
@@ -2354,6 +2364,10 @@ function bindEvents() {
   }
 }
 
+if (journalTopic) {
+  document.querySelector('#unlock-view h1').textContent='解锁中控台 AI';
+  document.querySelector('.unlock-sub').textContent='使用中控台的专属解锁链接，即可沿用已配置的 AI 服务。';
+}
 setupDialogs();
 bindEvents();
 syncThemeSettingsUI();

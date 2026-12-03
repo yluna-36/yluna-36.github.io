@@ -2250,7 +2250,23 @@
 
     const parentOrigin = new URL(document.URL).origin;
     window.addEventListener('message', event => {
-      if (event.source !== parent || event.origin !== parentOrigin || event.data?.type !== 'finance-load') return;
+      if (event.source !== parent || event.origin !== parentOrigin) return;
+      if (event.data?.type === 'journal-ai-calculator' && event.ports[0] && state) {
+        const reply=event.ports[0];
+        if(event.data.kind==='payroll'){
+          const rows=Array.from(document.querySelectorAll('#payrollRows tr')).filter(row=>row.querySelector('input')).map(row=>{
+            const cells=row.cells;
+            return {发薪月:cells[0].textContent,工资所属月:cells[1].textContent,预计到账:cells[2].textContent,实发记录:cells[3].querySelector('input').value||null,税前:cells[4].textContent,个人缴费:cells[5].textContent,预扣税:cells[6].textContent};
+          });
+          reply.postMessage({发薪年份:state.payroll.year,逐月工资:rows});
+        }else if(event.data.kind==='finance'){
+          const amount=id=>document.getElementById(id).textContent;
+          const list=key=>state[key].filter(r=>r.enabled).map(r=>({项目:r.name,金额:r.amount,周期:r.cycle}));
+          reply.postMessage({预计月存:amount('monthlyNetVal'),折算月均可支配收入:amount('monthlyIncomeVal'),每月固定及日常:amount('monthlyRegularOutVal'),年度支出月均预留:amount('monthlySinkingVal'),额外收入:list('income'),固定支出:list('fixed'),日常:list('flex'),年度预留:list('sinking')});
+        }
+        reply.close();return;
+      }
+      if(event.data?.type !== 'finance-load')return;
       applying = true;
       try {
         state = event.data.state;

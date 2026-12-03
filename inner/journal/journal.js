@@ -1,3 +1,5 @@
+import {mountAssistant} from './assistant-entry.js';
+import {journalRecords} from './context.js';
 import {openVault, same} from './vault.js';
 import {mountHours} from './hours.js';
 
@@ -88,6 +90,9 @@ function draw(){
     const a=el('a',label);a.href='?view='+id;if(section===id)a.setAttribute('aria-current','page');nav.append(a);
   }
   const root=$('view');
+  if(Object.hasOwn(names,section)){
+    mountAssistant($('assistant'),section,names[section],()=>journalRecords(section,latest.data));
+  }
   if(section==='hours'){
     let displayed=latest.data.hours, pending=null;
     const update=mountHours(root,structuredClone(displayed),async rows=>{
