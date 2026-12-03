@@ -1411,6 +1411,29 @@ function openUpdateDialog(preselectTaskId = '') {
   $('#dialog-ai-update').showModal();
 }
 
+// Handle a standalone cancellation when the note names one whole task.
+function matchCancellation(note, candidates) {
+  const match = note.trim().match(/^(.+?)(?:不干了|不做了|不参加了|不再参加了|取消了)[。！!]?$/u);
+  if (!match) return null;
+  const subject = match[1].trim();
+  if (!subject || /[，,。；;？?\n]/u.test(subject)) return null;
+  const matches = candidates.filter((task) => {
+    const title = task.title.trim();
+    const shortTitle = title.split(/[（(]/u, 1)[0].trim();
+    return title === subject || shortTitle === subject;
+  });
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function validNoteStatus(status) {
+  return status === 'keep' || (VALID_STATUSES.has(status) && status !== 'archived');
+}
+
+function updateCanApply() {
+  const chosen = state.pendingUpdateChanges.filter((ch) => ch.selected);
+  return chosen.length > 0 && chosen.every((ch) => validNoteStatus(ch.status));
+}
+
 async function runAiProgressUpdate() {
   if (state.applyingUpdate) return;
   resetUpdatePreview();
@@ -1455,25 +1478,39 @@ async function runAiProgressUpdate() {
     '对闲聊、含糊的指代或无法定位的旧任务更新返回空建议。新任务必须有具体目标和清楚的待办意图，不要把未匹配的进度更新猜成新任务。',
     'changes 每个任务仅一项。只使用列表中的 taskId 和步骤 ID。明确完成或重做的步骤分别放入 completedStepIds 和 uncompletedStepIds。额外的待办步骤写入 newSteps。',
     '已取消、放弃或确定不再做的任务设 cancelled；仍想做但遇到阻碍用 blocked 并写 blocker；暂缓再做用 paused；全部完成用 done；恢复用 active。决定取消整项任务要区别于取消其中一个步骤。已结束的任务只有在用户明确提到时才更新。',
-    '仅提供有根据的 lastCheckpoint、nextAction、blocker、status。恢复、完成或取消可将原卡点清空。newTasks 中 title 必填，steps 是待做步骤标题的字符串数组，不生成任何 ID。',
-    '只输出一个 JSON 对象：{"summary":"...","changes":[{"taskId":"...","matchedReason":"...","completedStepIds":[],"uncompletedStepIds":[],"newSteps":[],"logNote":"..."}],"newTasks":[{"title":"...","category":"...","priority":"medium","status":"active","steps":[],"nextAction":"..."}]}',
+    '每条 changes 必须给 status：active、blocked、paused、done、cancelled 或 keep（保持当前状态）。以本次原话为准。例如「读书会不干了」表示取消整项；「这周先搁一搁」表示暂停；「想去但报不上名」表示遇阻；「海报不做了，活动照常」只变更子步骤。',
+    '仅提供有根据的 lastCheckpoint、nextAction、blocker。恢复、完成或取消可将原卡点清空。newTasks 中 title 必填，steps 是待做步骤标题的字符串数组，不生成任何 ID。',
+    '只输出一个 JSON 对象：{"summary":"...","changes":[{"taskId":"...","status":"keep","completedStepIds":[],"uncompletedStepIds":[],"newSteps":[],"logNote":"..."}],"newTasks":[{"title":"...","category":"...","priority":"medium","status":"active","steps":[],"nextAction":"..."}]}',
   ].join('\n');
 
   try {
-    const result = await callOpenAIChat({
-      messages: [
+    const taskMap = new Map(candidateTasks.map((t) => [t.id, t]));
+    const cancellation = matchCancellation(note, candidateTasks);
+    let parsed;
+    if (cancellation) {
+      parsed = { changes: [{ taskId: cancellation.id, status: 'cancelled' }] };
+    } else {
+      const messages = [
         { role: 'system', content: systemPrompt },
-        { role: 'user', content: `当前任务列表：\n${JSON.stringify(compactTasks, null, 2)}\n\n用户最新进度描述：\n${note}` },
-      ],
-      jsonMode: true,
-      maxTokens: 2800,
-      temperature: 0.2,
-    });
-
+        { role: 'user', content: `当前任务列表：\n${JSON.stringify(compactTasks)}\n用户最新进度描述：\n${note}` },
+      ];
+      const query = () => callOpenAIChat({ messages, jsonMode: true, maxTokens: 2800, temperature: 0.2 });
+      const result = await query();
+      if (request !== state.updateRequest) return;
+      parsed = extractJsonObject(result.content);
+      if (Array.isArray(parsed?.changes) && parsed.changes.some((ch) => taskMap.has(ch?.taskId) && !validNoteStatus(ch.status))) {
+        messages.push({ role: 'assistant', content: result.content }, {
+          role: 'user', content: '上次有更新缺少有效 status。请按原始输入重新返回完整建议，每条更新必须填写 status 或 keep。',
+        });
+        try {
+          parsed = extractJsonObject((await query()).content);
+        } catch {
+          // Keep the first proposals available for manual status selection.
+        }
+      }
+    }
     if (request !== state.updateRequest) return;
     if (state.rev !== baseRev) throw new Error('任务清单已有更新，请重新解析这段碎碎念。');
-    const parsed = extractJsonObject(result.content);
-    const taskMap = new Map(candidateTasks.map((t) => [t.id, t]));
     const rawChanges = Array.isArray(parsed?.changes) ? parsed.changes : [];
     const textOrBlank = (v) => typeof v === 'string' ? v.trim() : '';
     const titleKey = (title) => title.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
@@ -1499,21 +1536,20 @@ async function runAiProgressUpdate() {
         ? [...new Set(ch.uncompletedStepIds.filter((id) => stepIdSet.has(id) && !completedStepIds.includes(id)))]
         : [];
       const newSteps = uniqueSteps(ch.newSteps, realTask.steps.map((s) => s.title));
-      const status = VALID_STATUSES.has(ch.status) && ch.status !== 'archived' ? ch.status : null;
+      const status = validNoteStatus(ch.status) ? ch.status : '';
 
       validatedChanges.push({
         kind: 'update',
         taskId: realTask.id,
         taskTitle: realTask.title,
-        matchedReason: String(ch.matchedReason ?? '').trim(),
         completedStepIds,
         uncompletedStepIds,
         newSteps,
         status,
         lastCheckpoint: String(ch.lastCheckpoint ?? realTask.lastCheckpoint).trim(),
         nextAction: String(ch.nextAction ?? realTask.nextAction).trim(),
-        blocker: status === 'cancelled' ? '' : typeof ch.blocker === 'string' ? ch.blocker.trim() : realTask.blocker,
-        logNote: String(ch.logNote ?? note).trim().slice(0, 200),
+        blocker: typeof ch.blocker === 'string' ? ch.blocker.trim() : realTask.blocker,
+        logNote: note.slice(0, 200),
         selected: true,
       });
     }
@@ -1541,13 +1577,13 @@ async function runAiProgressUpdate() {
         completedStepIds: [],
         uncompletedStepIds: [],
         newSteps: uniqueSteps(draft.steps),
-        logNote: textOrBlank(draft.logNote) || '通过碎碎念新建任务',
+        logNote: note.slice(0, 200),
         selected: true,
       });
     }
     state.updatePreviewRev = baseRev;
     state.pendingUpdateChanges = validatedChanges;
-    $('#update-summary-text').textContent = String(parsed?.summary ?? '变更预览').trim();
+    $('#update-summary-text').textContent = '核对任务变更';
     const listEl = $('#update-changes-list');
 
     if (validatedChanges.length === 0) {
@@ -1560,7 +1596,7 @@ async function runAiProgressUpdate() {
           const stepTitleById = (sid) => task?.steps.find((s) => s.id === sid)?.title || sid;
           const lines = [];
           if (ch.kind === 'create') lines.push(`<div>分类：${escapeHtml(ch.category)} · ${escapeHtml(PRIORITY_LABELS[ch.priority])}</div>`);
-          if (ch.matchedReason) lines.push(`<div>匹配依据：${escapeHtml(ch.matchedReason)}</div>`);
+
           if (ch.completedStepIds.length > 0) {
             lines.push(`<div class="diff-pill-done">✓ 将勾选完成：${ch.completedStepIds.map((id) => escapeHtml(stepTitleById(id))).join('、')}</div>`);
           }
@@ -1570,10 +1606,17 @@ async function runAiProgressUpdate() {
           if (ch.newSteps.length > 0) {
             lines.push(`<div class="diff-pill-new">+ 新增步骤：${ch.newSteps.map((s) => escapeHtml(s)).join('、')}</div>`);
           }
-          if (ch.status) lines.push(`<div>状态更新：<strong>${escapeHtml(STATUS_LABELS[ch.status] || ch.status)}</strong></div>`);
-          if (ch.lastCheckpoint) lines.push(`<div>上次停在：<strong>${escapeHtml(ch.lastCheckpoint)}</strong></div>`);
-          if (ch.nextAction) lines.push(`<div>下一步：<strong>${escapeHtml(ch.nextAction)}</strong></div>`);
-          if (ch.blocker) lines.push(`<div class="diff-pill-warn">卡点：${escapeHtml(ch.blocker)}</div>`);
+          const choices = Object.entries(STATUS_LABELS).filter(([value]) => value !== 'archived');
+          const current = task?.status;
+          const options = choices.map(([value, label]) =>
+            `<option value="${value}"${value === (ch.status === 'keep' ? current : ch.status) ? ' selected' : ''}>${label}</option>`
+          ).join('');
+          lines.push(`<label>状态：${current ? escapeHtml(STATUS_LABELS[current]) + ' → ' : ''}<select data-note-status="${idx}" aria-label="${escapeHtml(ch.taskTitle)}的目标状态">
+            ${ch.status ? '' : '<option value="" selected disabled>请选择状态</option>'}${options}</select></label>`);
+          if (ch.lastCheckpoint) lines.push(`<div data-ongoing>上次停在：<strong>${escapeHtml(ch.lastCheckpoint)}</strong></div>`);
+          if (ch.nextAction) lines.push(`<div data-ongoing>下一步：<strong>${escapeHtml(ch.nextAction)}</strong></div>`);
+          if (ch.blocker) lines.push(`<div data-ongoing class="diff-pill-warn">卡点：${escapeHtml(ch.blocker)}</div>`);
+          lines.push('<div data-cancel-detail>取消后清除当前卡点和下一步，保留已有步骤。</div>');
 
           return `
             <div class="diff-card">
@@ -1588,7 +1631,8 @@ async function runAiProgressUpdate() {
           `;
         })
         .join('');
-      $('#btn-apply-update').disabled = false;
+      for (const select of listEl.querySelectorAll('[data-note-status]')) refreshNoteStatusDetails(select);
+      $('#btn-apply-update').disabled = !updateCanApply();
     }
 
     $('#update-preview').hidden = false;
@@ -1604,6 +1648,13 @@ async function runAiProgressUpdate() {
   }
 }
 
+function refreshNoteStatusDetails(select) {
+  const card = select.closest('.diff-card');
+  const cancelled = select.value === 'cancelled';
+  for (const row of card.querySelectorAll('[data-ongoing]')) row.hidden = cancelled;
+  card.querySelector('[data-cancel-detail]').hidden = !cancelled;
+}
+
 async function applyAiProgressUpdates() {
   if (state.applyingUpdate) return;
   if (state.rev !== state.updatePreviewRev) {
@@ -1612,8 +1663,8 @@ async function applyAiProgressUpdates() {
     return;
   }
   const chosen = state.pendingUpdateChanges.filter((c) => c.selected);
-  if (chosen.length === 0) {
-    showToast('请至少勾选一条要应用的变更', 'error');
+  if (!updateCanApply()) {
+    showToast('请勾选要应用的变更，并选好目标状态', 'error');
     return;
   }
 
@@ -1634,11 +1685,11 @@ async function applyAiProgressUpdates() {
         category: ch.category,
         priority: ch.priority,
         status: ch.status,
-        lastCheckpoint: ch.lastCheckpoint,
-        nextAction: ch.nextAction,
-        blocker: ch.blocker,
+        lastCheckpoint: ch.status === 'cancelled' ? '已取消任务' : ch.lastCheckpoint,
+        nextAction: ch.status === 'cancelled' ? '' : ch.nextAction,
+        blocker: ch.status === 'cancelled' ? '' : ch.blocker,
         steps: ch.newSteps.map((title) => ({ title })),
-        logs: [{ note: ch.logNote, at: now, source: 'ai' }],
+        logs: [{ note: `新建任务（${STATUS_LABELS[ch.status]}） · ${ch.logNote}`, at: now, source: 'ai' }],
       });
       state.tasks.unshift(task);
       state.expandedTaskIds.add(task.id);
@@ -1660,13 +1711,15 @@ async function applyAiProgressUpdates() {
     }
 
     task.steps = nextSteps.filter(Boolean);
-    task.lastCheckpoint = ch.lastCheckpoint;
-    task.nextAction = ch.nextAction;
-    task.blocker = ch.blocker;
-    if (ch.status) task.status = ch.status;
+    const oldStatus = task.status;
+    if (ch.status !== 'keep') task.status = ch.status;
+    const cancelled = task.status === 'cancelled';
+    task.lastCheckpoint = cancelled ? '已取消任务' : ch.lastCheckpoint;
+    task.nextAction = cancelled ? '' : ch.nextAction;
+    task.blocker = cancelled ? '' : ch.blocker;
     task.updatedAt = now;
     task.logs = [...task.logs, normalizeLog({
-      note: ch.logNote || '通过碎碎念自动更新进度',
+      note: `${STATUS_LABELS[oldStatus]} → ${STATUS_LABELS[task.status]} · 原话：${ch.logNote}`,
       source: 'ai',
       at: now,
     })].filter(Boolean).slice(-50);
@@ -1685,7 +1738,7 @@ async function applyAiProgressUpdates() {
       state.expandedTaskIds = previousExpanded;
       setSaveBadge('同步失败');
       renderAll();
-      btn.disabled = !state.pendingUpdateChanges.some((ch) => ch.selected);
+      btn.disabled = !updateCanApply();
     } else {
       resetUpdatePreview();
     }
@@ -2256,11 +2309,19 @@ function bindEvents() {
   $('#update-target-task').addEventListener('change', resetUpdatePreview);
   $('#dialog-ai-update').addEventListener('close', resetUpdatePreview);
   $('#update-changes-list').addEventListener('change', (e) => {
+    if (state.applyingUpdate) return;
+    const select = e.target.closest('[data-note-status]');
+    if (select) {
+      state.pendingUpdateChanges[Number(select.dataset.noteStatus)].status = select.value;
+      refreshNoteStatusDetails(select);
+      $('#btn-apply-update').disabled = !updateCanApply();
+      return;
+    }
     const cb = e.target.closest('input[data-change-idx]');
-    if (!cb || state.applyingUpdate) return;
+    if (!cb) return;
     const idx = Number(cb.dataset.changeIdx);
     if (state.pendingUpdateChanges[idx]) state.pendingUpdateChanges[idx].selected = cb.checked;
-    $('#btn-apply-update').disabled = !state.pendingUpdateChanges.some((c) => c.selected);
+    $('#btn-apply-update').disabled = !updateCanApply();
   });
 
   $('#form-settings').addEventListener('submit', saveSettings);
