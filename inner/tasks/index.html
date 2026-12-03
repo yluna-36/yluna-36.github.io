@@ -12,6 +12,7 @@
   <script src="theme-init.js"></script>
   <title>Task Hub · 云端任务中控</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="planner.css?v=calendar1">
 </head>
 <body>
   <!-- Unlock View (shown until private 256-bit vault key is provided) -->
@@ -88,6 +89,7 @@
 
     <main class="container">
       <!-- KPI Overview Strip -->
+      <section id="calendar-planner" aria-label="任务排期"></section>
       <section class="kpi-grid" aria-label="任务概览">
         <div class="kpi-card">
           <div class="kpi-label">进行中</div>
@@ -506,6 +508,6 @@
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=journal-ai-1"></script>
+  <script type="module" src="app.js?v=calendar1"></script>
 </body>
 </html>

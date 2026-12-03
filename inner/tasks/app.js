@@ -1,5 +1,7 @@
 // Task Hub · Cloud-Synced End-to-End Encrypted Client
 
+import { createPlanner } from './planner.js?v=calendar1';
+
 const FIREBASE_ORIGIN = 'https://yluna-meet-20261124-default-rtdb.asia-southeast1.firebasedatabase.app';
 const VAULT_STORAGE_KEY = 'task_hub_vault_key_v1';
 const DEFAULT_BASE_URL = 'https://api.openai-next.com/v1';
@@ -60,6 +62,7 @@ const state = {
   applyingUpdate: false,
   confirmResolver: null,
   syncQueue: Promise.resolve(),
+  pendingWrites: 0,
   lastVisibilityPullAt: 0,
 };
 
@@ -231,6 +234,8 @@ function normalizeTask(raw) {
     priority,
     progressMode,
     manualProgress,
+    ...(Array.isArray(raw?.calendarSlots) ? {calendarSlots:raw.calendarSlots} : {}),
+    ...(raw?.calendarDeletePending ? {calendarDeletePending:true} : {}),
     lastCheckpoint: String(raw?.lastCheckpoint ?? '').trim(),
     nextAction: String(raw?.nextAction ?? '').trim(),
     blocker: String(raw?.blocker ?? '').trim(),
@@ -289,7 +294,11 @@ function getVaultUrl(slot) {
   return `${FIREBASE_ORIGIN}/taskHub/vaults/${slot}.json`;
 }
 
-async function pullCloud({ silent = false } = {}) {
+async function pullCloud({ silent = false, passive = false } = {}) {
+  const originalQueue = state.syncQueue;
+  const originalSlot = state.vaultSlot;
+  const busy = () => state.pendingWrites || document.querySelector('dialog[open]');
+  if (passive && busy()) return;
   if (!state.vaultSlot || !state.cryptoKey) throw new Error('尚未解锁云端密钥');
   if (!silent) setSaveBadge('同步中...');
 
@@ -311,6 +320,8 @@ async function pullCloud({ silent = false } = {}) {
     throw new Error('云端加密数据格式异常');
   }
 
+  if (passive && envelope.rev <= state.rev) return;
+
   let decrypted;
   try {
     decrypted = await decryptVault(state.cryptoKey, state.vaultSlot, envelope.rev, envelope.ciphertext);
@@ -318,6 +329,8 @@ async function pullCloud({ silent = false } = {}) {
     throw new Error('解密失败：密钥不匹配或密文已损坏');
   }
 
+  if (passive && (busy() || originalQueue !== state.syncQueue || originalSlot !== state.vaultSlot || envelope.rev <= state.rev)) return;
+  state.availability = decrypted?.tasksData?.availability || null;
   state.rev = envelope.rev;
   state.lastSyncedAt = Date.now();
   state.tasks = Array.isArray(decrypted?.tasksData?.tasks)
@@ -355,6 +368,7 @@ function enqueuePush() {
       tasksData: {
         version: 1,
         briefing: state.briefing,
+        ...(state.availability ? {availability:state.availability} : {}),
         tasks: state.tasks,
       },
       apiConfig: state.apiConfig,
@@ -390,7 +404,8 @@ function enqueuePush() {
     updateSyncMetaText();
   };
 
-  const next = state.syncQueue.then(run, run);
+  state.pendingWrites++;
+  const next = state.syncQueue.then(run, run).finally(() => { state.pendingWrites--; });
   state.syncQueue = next.catch(() => {});
   return next;
 }
@@ -642,7 +657,31 @@ function updateSyncMetaText() {
   el.textContent = `当前云端版本：v${state.rev} · 最近同步：${ts} · AES-256-GCM 端到端加密`;
 }
 
+async function saveCalendarSlot(taskId, draft, previous) {
+  await state.syncQueue;
+  const task = state.tasks.find(t => t.id === taskId);
+  if (!task || task.calendarDeletePending) throw Error('任务已移除，请重新选择');
+  const slots = task.calendarSlots || [];
+  const current = slots.find(s => s.id === draft.id);
+  const sameFields = ['title', 'start', 'end', 'deleted'].every(k => current?.[k] === previous?.[k]);
+  if (Boolean(current) !== Boolean(previous) || !sameFields) throw Error('排期已变化，请关闭后重新打开');
+  const updated = { ...current, id:draft.id, title:draft.title, start:draft.start, end:draft.end, deleted:!!draft.deleted };
+  const next = current ? slots.map(s => s === current ? updated : s) : [...slots, updated];
+  task.calendarSlots = next;
+  try {
+    await enqueuePush();
+  } catch (error) {
+    if (!error.isConflict && task.calendarSlots === next) task.calendarSlots = slots;
+    renderAll();
+    throw error;
+  }
+  renderAll();
+}
+
+const planner = createPlanner($('#calendar-planner'), {save:saveCalendarSlot, openTask:jumpToTask});
+
 function renderAll() {
+  planner(state.tasks, state.availability);
   renderApiStatus();
   renderKPIs();
   renderBriefing();
@@ -925,6 +964,7 @@ function renderTaskList() {
 
           <div class="task-card-footer">
             <div class="task-card-actions">
+              ${isOpenTask(task) ? `<button type="button" class="btn btn-secondary btn-xs" draggable="true" data-schedule-task="${escapeHtml(task.id)}">安排时间</button>` : ''}
               <button type="button" class="btn btn-ghost btn-xs" data-expand-task="${escapeHtml(task.id)}">
                 ${isExpanded ? '收起步骤 ▲' : `展开步骤 (${doneSteps}/${totalSteps}) ▼`}
               </button>
@@ -1225,7 +1265,13 @@ async function handleDeleteCurrentTask() {
   if (!ok) return;
 
   const snapshot = structuredClone(state.tasks);
-  state.tasks = state.tasks.filter((t) => t.id !== id);
+  if (task.calendarSlots?.length) {
+    task.status = 'archived';
+    task.calendarDeletePending = true;
+    task.calendarSlots.forEach(s => { s.deleted = true; });
+  } else {
+    state.tasks = state.tasks.filter((t) => t.id !== id);
+  }
   state.expandedTaskIds.delete(id);
   renderAll();
 
@@ -1980,6 +2026,7 @@ async function lockAndClearDevice() {
   state.vaultSlot = '';
   state.cryptoKey = null;
   state.tasks = [];
+  state.availability = null;
   state.briefing = null;
   state.apiConfig = { baseUrl: DEFAULT_BASE_URL, apiKey: '', model: DEFAULT_MODEL };
   $('#dialog-settings').close('locked');
@@ -2075,6 +2122,8 @@ async function unlockWithToken(token, remember = true) {
     });
   }
   renderAll();
+  const linkedTask = new URLSearchParams(location.search).get('task');
+  if (linkedTask && !journalTopic) jumpToTask(linkedTask);
 }
 
 async function boot() {
@@ -2164,12 +2213,17 @@ function bindEvents() {
     }
   });
 
+  setInterval(() => {
+    if (state.unlocked && !journalTopic && document.visibilityState === 'visible') {
+      pullCloud({silent:true, passive:true}).catch(() => {});
+    }
+  }, 45000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.unlocked) {
       const now = Date.now();
       if (now - state.lastVisibilityPullAt > 3000) {
         state.lastVisibilityPullAt = now;
-        pullCloud({ silent: true }).catch(() => {});
+        pullCloud({ silent: true, passive: true }).catch(() => {});
       }
     }
   });
@@ -2233,6 +2287,10 @@ function bindEvents() {
   });
 
   const taskListEl = $('#task-list');
+  taskListEl.addEventListener('dragstart', e => {
+    const button = e.target.closest('[data-schedule-task]');
+    if (button) e.dataTransfer.setData('application/x-task-hub', button.dataset.scheduleTask);
+  });
   taskListEl.addEventListener('click', (e) => {
     const expandBtn = e.target.closest('[data-expand-task]');
     if (expandBtn) {
@@ -2242,6 +2300,8 @@ function bindEvents() {
       renderTaskList();
       return;
     }
+    const schedule = e.target.closest('[data-schedule-task]');
+    if (schedule) return planner.forTask(schedule.dataset.scheduleTask, schedule);
     const editBtn = e.target.closest('[data-edit-task]');
     if (editBtn) return openTaskDialog(editBtn.dataset.editTask);
 
