@@ -161,6 +161,44 @@ function createMikaHalo(canvas, { cover = false } = {}) {
     }
   }
   let width=0,height=0,dpr=1,pointer=null;
+
+  // Keep the distant stars in screen space as the halo turns and its particles form letters.
+  const skyColors=['#ced7f3','#ddcde7','#b5c9e7','#eadbd5'];
+  const sky=[];
+  if(cover){
+    for(let i=0;i<112;i++){
+      // A low-discrepancy sequence keeps even a phone-sized subset spread across the sky.
+      const x=(.085+i*.754877666+(random()-.5)*.045+1)%1;
+      const y=(.25+i*.569840296+(random()-.5)*.065+1)%1;
+      const brightness=random();
+      const glint=i%23===0;
+      const radius=glint ? 1.45 : .52+.62*brightness;
+      sky.push({x,y,radius,glint,color:skyColors[Math.floor(random()*skyColors.length)],
+        opacity:glint ? .79 : .34+.39*brightness, phase:random()*tau, rate:.55+.65*random()});
+    }
+  }
+  function drawSky(clock){
+    const amount=Math.min(sky.length,Math.max(18,Math.round(width*height/5100)));
+    for(let i=0;i<amount;i++){
+      const s=sky[i],x=s.x*width,y=s.y*height;
+      // Leave a quieter patch behind the lettering.
+      const distance=Math.hypot((s.x-.5)/.37,(s.y-.5)/.37);
+      const opacity=s.opacity*Math.min(1,.27+.73*distance*distance);
+      ctx.fillStyle=s.color;
+      ctx.globalAlpha=opacity*(.78+.22*Math.sin(s.phase+clock*s.rate));
+      if(s.glint){
+        const r=s.radius;
+        ctx.beginPath();
+        ctx.moveTo(x,y-2.9*r);ctx.quadraticCurveTo(x+.13*r,y-.15*r,x+2*r,y);
+        ctx.quadraticCurveTo(x+.13*r,y+.15*r,x,y+2.9*r);
+        ctx.quadraticCurveTo(x-.13*r,y+.15*r,x-2*r,y);
+        ctx.quadraticCurveTo(x-.13*r,y-.15*r,x,y-2.9*r);
+        ctx.fill();
+      }
+      ctx.beginPath();ctx.arc(x,y,s.radius,0,tau);ctx.fill();
+    }
+    ctx.globalAlpha=1;
+  }
   const highlights=new Float32Array(stars.length*3);
   return {
     resize(w,h){
@@ -175,6 +213,7 @@ function createMikaHalo(canvas, { cover = false } = {}) {
     render(t,yaw,elevation,inspect=false,clock=t,dt=0){
       ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
       if(!width||!height)return false;
+      if(cover)drawSky(clock);
       const p=inspect?0:Math.max(0,Math.min(1,(t-4.2)/2.65));
       const ce=Math.cos(elevation),se=Math.sin(elevation);
       // Compose each orbit and local spin with the camera once per body per frame.
