@@ -2,7 +2,8 @@
   const stage = document.querySelector('.hero-art');
   const haloCanvas = document.querySelector('#mika-halo');
   const galaxyCanvas = document.querySelector('#galaxy');
-  const halo = createMikaHalo(haloCanvas);
+  if(!haloCanvas.getContext('2d'))return;
+  const halo = createMikaHalo(haloCanvas, {cover: stage.hasAttribute('data-cover')});
   const switchArt = document.querySelector('#change-art');
   const caption = document.querySelector('#art-caption');
   const replay = document.querySelector('#replay-halo');
@@ -51,7 +52,7 @@
       if(settled!==finished){
         finished=settled;
         replay.hidden=!settled;
-        caption.textContent=settled?'yluna':haloHint;
+        if(caption)caption.textContent=settled?'yluna':haloHint;
       }
     }
     else galaxy.render(time*.047,viewX,viewY);
@@ -70,7 +71,7 @@
   function inspectModel(){
     if(!showHalo || inspecting)return;
     inspecting=true;finished=false;replay.hidden=true;
-    inspect.textContent='聚成 yluna';caption.textContent=haloHint;
+    inspect.textContent='聚成 yluna';if(caption)caption.textContent=haloHint;
     start();
   }
   function rotate(dx,dy){
@@ -107,7 +108,7 @@
   });
   inspect.addEventListener('click',()=>{
     if(!inspecting){inspectModel();return;}
-    inspecting=false;time=4.2;last=0;inspect.textContent='自由旋转';caption.textContent='未花光环';
+    inspecting=false;time=4.2;last=0;inspect.textContent='自由旋转';if(caption)caption.textContent='未花光环';
     if(paused)setMode(false);
     start();
   });
@@ -121,21 +122,23 @@
   replay.addEventListener('click',()=>{
     time=orbitTime=last=hoverHold=yaw=0;elevation=.31;halo.clearHover(true);finished=false;replay.hidden=true;
     inspecting=false;inspect.textContent='自由旋转';
-    caption.textContent=haloHint;
-    switchArt.focus({preventScroll:true});
+    if(caption)caption.textContent=haloHint;
+    (switchArt || inspect).focus({preventScroll:true});
     if(paused)setMode(false);
     start();
   });
-  switchArt.addEventListener('click',()=>{
+  switchArt?.addEventListener('click',()=>{
     showHalo=!showHalo;
     if(!showHalo && !galaxy)galaxy=createGalaxy(galaxyCanvas);
     haloCanvas.hidden=!showHalo;galaxyCanvas.hidden=showHalo;
-    caption.textContent=showHalo?haloHint:'彩色星系';
+    if(caption)caption.textContent=showHalo?haloHint:'彩色星系';
     inspecting=false;drag=null;inspect.hidden=!showHalo;inspect.textContent='自由旋转';
     switchArt.textContent=showHalo?'看彩色星系':'看未花光环';
     finished=false;replay.hidden=true;
     time=orbitTime=last=hoverHold=yaw=0;elevation=.31;halo.clearHover(true);targetX=targetY=viewX=viewY=0;
     size();
   });
-  caption.textContent=haloHint;size();setMode(paused);
+  if(caption)caption.textContent=haloHint;
+  size();setMode(paused);
+  if(stage.hasAttribute('data-cover'))stage.classList.add('ready');
 })();

@@ -1,5 +1,5 @@
 // Model space: Y is the polar axis. The spiral blades and their lower orbit lie in XZ.
-function createMikaHalo(canvas) {
+function createMikaHalo(canvas, { cover = false } = {}) {
   const ctx=canvas.getContext('2d');
   const tau=2*Math.PI;
   let seed=2113;
@@ -195,8 +195,16 @@ function createMikaHalo(canvas) {
         });
         rasterize();
       }
-      const small=width<=680,scale=Math.min(width/(small?850:1090),height/(small?710:875));
-      const cx=width*(small?.50:.56),cy=height*(small?.49:.43);
+      const small=width<=680;
+      let scale=Math.min(width/(small?850:1090),height/(small?710:875));
+      let cx=width*(small?.50:.56),cy=height*(small?.49:.43);
+      if(cover){
+        // Fit both the tilted disk and the full face-on orbit above the banner controls.
+        const haloScale=Math.min(width/770,(height-34)/(340+400*Math.abs(se)));
+        const wordScale=Math.min(width/810,(height-38)/310);
+        scale=haloScale+(wordScale-haloScale)*p*p*(3-2*p);
+        cx=width/2;cy=(height-25)/2;
+      }
       ctx.translate(cx,cy);ctx.scale(scale,scale);
       // Compute repulsion in the view plane so the pointer also parts the far side
       // when seen from below, and can brush the letters after the morph.

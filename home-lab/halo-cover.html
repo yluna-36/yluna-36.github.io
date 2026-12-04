@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>yluna · 未花粒子星系</title>
+  <style>
+    :root { color-scheme:dark; font-family:system-ui,sans-serif; background:#101012; }
+    html, body, .hero-art { margin:0; width:100%; height:100%; overflow:hidden; }
+    .hero-art { position:relative; background:#101012 url("./halo-poster.jpg") center 35% / contain no-repeat; }
+    .hero-art.ready { background:#101012; }
+    canvas { display:block; width:100%; height:100%; cursor:grab; touch-action:pan-y pinch-zoom; }
+    canvas:active { cursor:grabbing; }
+    canvas:focus-visible { outline:2px solid #efdbfa; outline-offset:-4px; }
+    .controls { display:none; position:absolute; bottom:9px; right:12px; gap:5px; }
+    .ready .controls { display:flex; }
+    button { font:500 12px/1.4 system-ui,sans-serif; padding:5px 10px; cursor:pointer;
+      color:#e9dff0; border:1px solid #5b5263; border-radius:20px; background:#201d25; }
+    button:hover, button:focus-visible { background:#39323f; outline-color:#efdbfa; }
+  </style>
+  <script defer src="./mika-halo.js?v=about-cover1"></script>
+  <script defer src="./lab.js?v=about-cover1"></script>
+<meta name="robots" content="noindex, nofollow">
+</head>
+<body>
+  <div class="hero-art" data-cover>
+    <canvas id="mika-halo" tabindex="0" aria-label="未花粒子星系。移动鼠标拨开星尘，拖动或按方向键旋转视角。"></canvas>
+    <div class="controls" role="group" aria-label="星系动效">
+      <button id="inspect-halo" type="button" aria-controls="mika-halo">自由旋转</button>
+      <button id="replay-halo" type="button" hidden>重播变形</button>
+      <button id="motion" type="button" aria-pressed="false">暂停动效</button>
+    </div>
+  </div>
+</body>
+</html>
