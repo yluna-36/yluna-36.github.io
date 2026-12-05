@@ -33,7 +33,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Inner Site Toggle Logic
 const outerSiteName = document.querySelector('.site-name')?.textContent.trim() || 'yluna 的个人空间';
-const outerSiteLogo = document.querySelector('.logo-image img')?.getAttribute('src') || '/images/logo-icon.png';
+const outerSiteLogo = document.querySelector('.logo-image img')?.getAttribute('src') || '/images/logo-icon.png?v=clear1';
 
 // Load the companion only after entering the inner site. Outer visits request no pet assets.
 let innerPetLoading = false;
@@ -141,7 +141,7 @@ const initInnerSite = () => {
         }
     } else {
         document.body.classList.remove('inner-site-active');
-        faviconLink.href = '/images/logo-icon.png';
+        faviconLink.href = '/images/halo-tab.png';
         if (firstScreen) {
             firstScreen.style.removeProperty('background-image');
         }
