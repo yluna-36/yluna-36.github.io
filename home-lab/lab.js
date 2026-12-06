@@ -74,6 +74,11 @@
     inspect.textContent='聚成 yluna';if(caption)caption.textContent=haloHint;
     start();
   }
+  function notifyCoverRotation() {
+    if (stage.hasAttribute('data-cover') && parent !== window) {
+      parent.postMessage('yluna:halo-rotate', location.origin);
+    }
+  }
   function rotate(dx,dy){
     yaw+=dx;
     elevation=Math.min(Math.PI/2,Math.max(-Math.PI/2,elevation+dy));
@@ -81,7 +86,7 @@
   }
   haloCanvas.addEventListener('pointerdown',e=>{
     if(!e.isPrimary || e.button!==0)return;
-    halo.clearHover();inspectModel();drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+    halo.clearHover();inspectModel();drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,reported:false};
     haloCanvas.setPointerCapture(e.pointerId);
   });
   haloCanvas.addEventListener('pointermove',e=>{
@@ -96,6 +101,10 @@
     if(e.pointerId!==drag.id)return;
     const radiansPerPixel=2*Math.PI/Math.max(230,Math.min(640,stage.clientWidth*.8));
     rotate((e.clientX-drag.x)*radiansPerPixel,(drag.y-e.clientY)*radiansPerPixel);
+    if (!drag.reported && Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY) >= 5) {
+      drag.reported = true;
+      notifyCoverRotation();
+    }
     drag.x=e.clientX;drag.y=e.clientY;
   });
   haloCanvas.addEventListener('pointerleave',()=>{halo.clearHover();hoverHold=0;});
@@ -105,6 +114,7 @@
     const directions={ArrowLeft:[-.22,0],ArrowRight:[.22,0],ArrowUp:[0,.18],ArrowDown:[0,-.18]};
     if(!directions[e.key])return;
     e.preventDefault();inspectModel();rotate(...directions[e.key]);
+    if (!e.repeat) notifyCoverRotation();
   });
   inspect.addEventListener('click',()=>{
     if(!inspecting){inspectModel();return;}

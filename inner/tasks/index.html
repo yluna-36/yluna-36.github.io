@@ -11,7 +11,7 @@
   <meta name="color-scheme" content="light dark">
   <script src="theme-init.js"></script>
   <title>Task Hub · 云端任务中控</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=site-inbox1">
   <link rel="stylesheet" href="planner.css?v=calendar1">
 </head>
 <body>
@@ -90,7 +90,25 @@
 
     <main class="container">
       <!-- KPI Overview Strip -->
-      <section id="meeting-inbox" hidden aria-labelledby="meeting-heading"><h2 id="meeting-heading">待审核预约</h2><div id="meeting-requests"></div></section>
+      <section class="site-inbox" aria-labelledby="site-inbox-title">
+        <h2 id="site-inbox-title">站务待办</h2>
+        <div class="site-inbox-grid">
+          <details id="meeting-inbox">
+            <summary>待审核预约 <strong id="meeting-count">—</strong></summary>
+            <p id="meeting-empty">暂无待审核的预约。</p>
+            <div id="meeting-requests"></div>
+          </details>
+          <details>
+            <summary>未读反馈 <strong id="feedback-count">—</strong></summary>
+            <p id="feedback-status" role="status">正在读取意见箱…</p>
+            <div id="feedback-rows"></div>
+            <details id="feedback-history" hidden>
+              <summary>已读反馈 <span id="feedback-read-count"></span></summary>
+              <div id="feedback-read-rows"></div>
+            </details>
+          </details>
+        </div>
+      </section>
       <section id="calendar-planner" aria-label="任务排期"></section>
       <section class="kpi-grid" aria-label="任务概览">
         <div class="kpi-card">
@@ -510,6 +528,6 @@
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=booking1"></script>
+  <script type="module" src="app.js?v=site-inbox1"></script>
 </body>
 </html>

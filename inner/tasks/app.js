@@ -1,5 +1,6 @@
 // Task Hub · Cloud-Synced End-to-End Encrypted Client
 
+import { createFeedbackInbox } from './site-inbox.js';
 import { createPlanner } from './planner.js?v=calendar1';
 
 const FIREBASE_ORIGIN = 'https://yluna-meet-20261124-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -147,7 +148,7 @@ function extractTokenFromInput(rawInput) {
   return match ? match[1] : '';
 }
 
-async function deriveVaultCredentials(token) {
+async function deriveVaultCredentials(token, slotPrefix = 'task-hub-slot-v1:') {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
     throw new Error('密钥格式不正确，请粘贴完整的专属解锁链接或 43 位密钥');
   }
@@ -155,7 +156,7 @@ async function deriveVaultCredentials(token) {
   if (rawKey.length !== 32) {
     throw new Error('密钥长度不是 32 字节');
   }
-  const prefix = encoder.encode('task-hub-slot-v1:');
+  const prefix = encoder.encode(slotPrefix);
   const combined = new Uint8Array(prefix.length + rawKey.length);
   combined.set(prefix, 0);
   combined.set(rawKey, prefix.length);
@@ -681,10 +682,12 @@ async function saveCalendarSlot(taskId, draft, previous) {
 
 const planner = createPlanner($('#calendar-planner'), {save:saveCalendarSlot, openTask:jumpToTask});
 
+const feedbackInbox = createFeedbackInbox({deriveVaultCredentials, getVaultUrl, decryptVault, encryptVault});
+
 function renderMeetingRequests() {
-  const container = $('#meeting-inbox');
   const pending = state.tasks.filter(task => task.meetingRequest?.decision === 'pending');
-  container.hidden = pending.length === 0;
+  $('#meeting-count').textContent = String(pending.length);
+  $('#meeting-empty').hidden = pending.length > 0;
   const rows = $('#meeting-requests');
   rows.replaceChildren();
   const time = new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -2083,11 +2086,13 @@ async function lockAndClearDevice() {
   if (!ok) return;
   try { localStorage.removeItem(VAULT_STORAGE_KEY); } catch {}
   try { sessionStorage.removeItem(VAULT_STORAGE_KEY); } catch {}
+  feedbackInbox.clear();
   state.unlocked = false;
   state.vaultToken = '';
   state.vaultSlot = '';
   state.cryptoKey = null;
   state.tasks = [];
+  renderMeetingRequests();
   state.availability = null;
   state.briefing = null;
   state.apiConfig = { baseUrl: DEFAULT_BASE_URL, apiKey: '', model: DEFAULT_MODEL };
@@ -2164,6 +2169,7 @@ async function unlockWithToken(token, remember = true) {
   await pullCloud({ silent: false });
 
   state.unlocked = true;
+  if (!journalTopic) void feedbackInbox.open(token);
   try {
     if (remember) {
       localStorage.setItem(VAULT_STORAGE_KEY, token);
@@ -2267,6 +2273,7 @@ function bindEvents() {
   });
 
   $('#btn-sync-now').addEventListener('click', async () => {
+    void feedbackInbox.refresh();
     try {
       await pullCloud({ silent: false });
       showToast(`已同步至最新云端版本 v${state.rev}`, 'success');
@@ -2277,6 +2284,7 @@ function bindEvents() {
 
   setInterval(() => {
     if (state.unlocked && !journalTopic && document.visibilityState === 'visible') {
+      void feedbackInbox.refresh();
       pullCloud({silent:true, passive:true}).catch(() => {});
     }
   }, 300000);
@@ -2285,6 +2293,7 @@ function bindEvents() {
       const now = Date.now();
       if (now - state.lastVisibilityPullAt > 3000) {
         state.lastVisibilityPullAt = now;
+        if (!journalTopic) void feedbackInbox.refresh();
         pullCloud({ silent: true, passive: true }).catch(() => {});
       }
     }
