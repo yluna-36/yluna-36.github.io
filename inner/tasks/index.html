@@ -11,7 +11,7 @@
   <meta name="color-scheme" content="light dark">
   <script src="theme-init.js"></script>
   <title>Task Hub · 云端任务中控</title>
-  <link rel="stylesheet" href="styles.css?v=site-inbox1">
+  <link rel="stylesheet" href="styles.css?v=focus-20261209">
   <link rel="stylesheet" href="planner.css?v=calendar1">
 </head>
 <body>
@@ -117,14 +117,9 @@
           <div class="kpi-hint" id="kpi-active-hint">当前主线任务</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">整体平均进度</div>
-          <div class="kpi-row">
-            <div class="kpi-value tabular" id="kpi-avg-progress">0%</div>
-            <span class="kpi-sub tabular" id="kpi-steps-ratio">0/0 步</span>
-          </div>
-          <div class="progress-track progress-track-sm" aria-hidden="true">
-            <div class="progress-fill" id="kpi-progress-fill" style="width: 0%"></div>
-          </div>
+          <div class="kpi-label">等你确认</div>
+          <div class="kpi-value tabular" id="kpi-owner-review">0</div>
+          <div class="kpi-hint">需要你做决定的事项</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">卡点 / 停滞提醒</div>
@@ -138,8 +133,17 @@
         </div>
       </section>
 
-      <!-- AI Resume Briefing Panel -->
-      <section class="briefing-card" aria-labelledby="briefing-title">
+      <section class="briefing-card hub-focus-board" aria-labelledby="hub-focus-title">
+        <div class="briefing-header"><div class="briefing-title-group">
+          <span class="briefing-badge">随任务同步更新</span>
+          <h2 id="hub-focus-title" class="briefing-headline">接下来做什么</h2>
+        </div></div>
+        <div id="hub-focus" class="briefing-body"></div>
+      </section>
+
+      <!-- Optional AI Briefing -->
+      <details class="briefing-card hub-ai-briefing">
+        <summary>AI 续做简报（可选）</summary>
         <div class="briefing-header">
           <div class="briefing-title-group">
             <span class="briefing-badge">断点续做简报</span>
@@ -160,7 +164,7 @@
             还没有生成续做简报。点击右上角「生成 / 刷新简报」，AI 会结合进度、停滞天数与卡点给出今日最值得先动手的 1–3 个微动作。
           </div>
         </div>
-      </section>
+      </details>
 
       <!-- Filter & Search Bar -->
       <section class="toolbar" aria-label="筛选与操作">
@@ -528,6 +532,6 @@
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=site-inbox1"></script>
+  <script type="module" src="app.js?v=focus-20261209"></script>
 </body>
 </html>

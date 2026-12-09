@@ -1645,3 +1645,24 @@ dialog.modal[open] {
 .site-inbox details p, .site-inbox time { color: var(--text-secondary); }
 .site-inbox article { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
 .site-inbox article p { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Task Hub focus board and evidence-based progress. */
+.hub-focus-group { margin: 0 0 1rem; }
+.hub-focus-group:last-child { margin-bottom: 0; }
+.hub-focus-group h3 { margin: 0 0 .5rem; font-size: .92rem; }
+.hub-focus-group .briefing-focus-card { min-width: 0; display: grid; align-content: start; gap: .25rem; }
+.hub-focus-group .bf-title, .hub-focus-group .bf-step { overflow-wrap: anywhere; }
+.hub-ai-briefing > summary, .hub-history > summary { cursor: pointer; padding: .7rem .9rem; font-weight: 650; }
+.hub-form-status { margin: .7rem 0; padding: .7rem .8rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--surface-subtle); }
+.hub-form-status p { margin: .35rem 0 0; font-size: .82rem; }
+.hub-stage-row { padding: .35rem 0 .55rem; }
+.hub-stage-row span { font-size: .85em; }
+.hub-stage-unknown { font-weight: 650; }
+.hub-stages { list-style: none; padding: 0; margin: .4rem 0 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+.hub-stages li { font-size: .8rem; border: 1px solid var(--border); padding: .15rem .5rem; border-radius: 100px; }
+.hub-stages [aria-current="step"] { border-color: currentColor; font-weight: 750; background: var(--surface); }
+.hub-history > summary { padding-left: 0; font-size: .82rem; }
+.hub-transfer { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem),1fr)); gap: .55rem; }
+.hub-transfer dt { font-weight: 700; }
+.hub-transfer dd { margin: .15rem 0 0; font-size: .85rem; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .hub-focus-group .briefing-actions-grid { grid-template-columns: minmax(0,1fr); } }

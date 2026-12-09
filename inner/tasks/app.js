@@ -749,6 +749,7 @@ function renderAll() {
   planner(state.tasks, state.availability);
   renderApiStatus();
   renderKPIs();
+  renderFocusBoard();
   renderBriefing();
   renderFilterCountsAndCategories();
   renderTaskList();
@@ -771,28 +772,12 @@ function renderKPIs() {
   const visible = state.tasks.filter((t) => t.status !== 'archived');
   const active = visible.filter((t) => t.status === 'active');
   const done = visible.filter((t) => t.status === 'done');
-  const openTasks = visible.filter(isOpenTask);
-
-  let totalSteps = 0;
-  let doneSteps = 0;
-  for (const t of visible) {
-    if (t.status === 'cancelled') continue;
-    totalSteps += t.steps.length;
-    doneSteps += t.steps.filter((s) => s.done).length;
-  }
-
-  const avgProgress = openTasks.length > 0
-    ? Math.round(openTasks.reduce((acc, t) => acc + computeProgress(t), 0) / openTasks.length)
-    : (done.length > 0 ? 100 : 0);
-
   const attentionCount = visible.filter(
     (t) => t.status === 'blocked' || (t.status === 'active' && daysSince(t.updatedAt) >= 3)
   ).length;
 
   $('#kpi-active').textContent = String(active.length);
-  $('#kpi-avg-progress').textContent = `${avgProgress}%`;
-  $('#kpi-steps-ratio').textContent = `${doneSteps}/${totalSteps} 步`;
-  $('#kpi-progress-fill').style.width = `${avgProgress}%`;
+  $('#kpi-owner-review').textContent = String(visible.filter((t) => (t.status === 'active' || t.status === 'blocked') && ownerDecision(t)).length);
 
   const attEl = $('#kpi-attention');
   attEl.textContent = String(attentionCount);
@@ -800,6 +785,104 @@ function renderKPIs() {
 
   $('#kpi-done').textContent = String(done.length);
   $('#kpi-total-hint').textContent = `共 ${visible.length} 个任务`;
+}
+
+function shanghaiDay(date = new Date()) {
+  const fields = new Intl.DateTimeFormat('zh-CN', {
+    timeZone:'Asia/Shanghai', year:'numeric', month:'2-digit', day:'2-digit'
+  }).formatToParts(date);
+  const byType = Object.fromEntries(fields.map(({type,value}) => [type,value]));
+  return `${byType.year}-${byType.month}-${byType.day}`;
+}
+
+function currentReportWeek(day) {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+  return date.toISOString().slice(0,10);
+}
+
+function ownerDecision(task) {
+  return /^待本人确认[：:]\s*(.+)/.exec(task.blocker || '')?.[1] || '';
+}
+
+function focusTaskType(task) {
+  if (/4Y.*日报.*周报/i.test(task.title)) return 'reports';
+  if (/^夸克.*(?:备份|巡检|上传)/.test(task.title)) return 'transfer';
+  return '';
+}
+
+function reportEntries(task) {
+  const rows = new Map();
+  for (const text of [...(task.logs || []).map((log) => log.note), task.lastCheckpoint || '']) {
+    for (const match of text.matchAll(/(?:^|\n)(日报|周报)\s+(\d{4}-\d{2}-\d{2})\s*[：:]\s*(待写|待审|待发|已发|未核验)(?=\s*$|\s*\n)/g)) {
+      rows.set(`${match[1]} ${match[2]}`, { kind:match[1], date:match[2], stage:match[3] });
+    }
+  }
+  return [...rows.values()].sort((a,b) => b.date.localeCompare(a.date));
+}
+
+function renderReportStageRow(kind, date, entry, historic = false) {
+  const steps = ['待写','待审','待发','已发'];
+  const label = historic ? kind : kind === '日报' ? '今天日报' : '本周周报';
+  const dateText = kind === '周报' ? `${date} 起` : date;
+  const stage = entry?.stage || '未核验';
+  return `<div class="hub-stage-row">
+    <div><strong>${escapeHtml(label)}</strong> <span>${escapeHtml(dateText)}</span>
+    ${stage === '未核验' ? '<span class="hub-stage-unknown"> · 未核验</span>' : ''}</div>
+    <ol class="hub-stages" aria-label="${escapeHtml('流程状态：'+stage)}">${steps.map((step) => `<li${step === stage ? ' aria-current="step"' : ''}>${step}</li>`).join('')}</ol>
+  </div>`;
+}
+
+function renderReportCard(task, day = shanghaiDay()) {
+  const week = currentReportWeek(day);
+  const entries = reportEntries(task);
+  const dayEntry = entries.find((e) => e.kind === '日报' && e.date === day);
+  const weekEntry = entries.find((e) => e.kind === '周报' && e.date === week);
+  const old = entries.filter((e) => e.kind === '日报' ? e.date < day : e.date < week);
+  return `<div class="hub-form-status">${renderReportStageRow('日报', day, dayEntry)}${renderReportStageRow('周报', week, weekEntry)}
+  ${old.length ? `<details class="hub-history"><summary>查看历史状态（${old.length}）</summary>${old.map((e) => renderReportStageRow(e.kind,e.date,e,true)).join('')}</details>` : ''}
+  <p>报送按期记录，不把一次日报发送当作周报或工程事项完成。</p></div>`;
+}
+
+function renderTransferCard(task) {
+  const values = new Map();
+  for (const line of task.lastCheckpoint.split('\n')) {
+    const match = /^(核验时间|已打包|上传成功|云端校验)[：:]\s*(.+)$/.exec(line);
+    if (match) values.set(match[1],match[2]);
+  }
+  return `<div class="hub-form-status"><dl class="hub-transfer">${['已打包','上传成功','云端校验'].map((label) =>
+    `<div><dt>${label}</dt><dd>${escapeHtml(values.get(label) || '没有分阶段核验记录')}</dd></div>`).join('')}</dl>
+    <p>${escapeHtml(values.get('核验时间') ? `核验时间：${values.get('核验时间')}` : '核验时间未登记；不视为实时进度。')}</p></div>`;
+}
+
+function renderFocusBoard() {
+  const el = $('#hub-focus');
+  if (!el) return;
+  const rank = { high:0, medium:1, low:2 };
+  const ordered = state.tasks.filter((t) => t.status === 'active' || t.status === 'blocked')
+    .sort((a,b) => (rank[a.priority] ?? 3) - (rank[b.priority] ?? 3) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  const owner = ordered.filter(ownerDecision);
+  const blockers = ordered.filter((t) => t.blocker && !ownerDecision(t));
+  const routine = ordered.filter((t) => focusTaskType(t) === 'reports' || focusTaskType(t) === 'transfer');
+  const next = ordered.filter((t) => !ownerDecision(t) && !t.blocker && !routine.includes(t) && t.nextAction && t.category !== '公司工作');
+  const tile = (t, copy, shortTitle) => `<button type="button" class="briefing-focus-card" data-jump-task="${escapeHtml(t.id)}">
+      <span class="bf-title">${escapeHtml(shortTitle || t.title)}</span>
+      <span class="bf-step">${escapeHtml(copy)}</span>
+    </button>`;
+  const group = (label, rows, format) => rows.length ? `<section class="hub-focus-group"><h3>${label}</h3><div class="briefing-actions-grid">${rows.map(format).join('')}</div></section>` : '';
+  el.innerHTML = group('等你确认', owner, (t) => tile(t,ownerDecision(t)))
+    + group('可以推进', next.slice(0,3), (t) => tile(t,t.nextAction))
+    + group('卡点与待核验', blockers.filter((t) => t.category !== '公司工作'), (t) => tile(t,t.blocker))
+    + group('定期任务', routine, (t) => {
+      if (focusTaskType(t) === 'reports') {
+        const day = shanghaiDay(), week=currentReportWeek(day), rows=reportEntries(t);
+        const daily=rows.find((e) => e.kind === '日报' && e.date === day);
+        const weekly=rows.find((e) => e.kind === '周报' && e.date === week);
+        return tile(t,`今天日报：${daily?.stage || '未核验'} · 本周周报：${weekly?.stage || '未核验'}`,'4Y 日报 / 周报');
+      }
+      const stamp = /^核验时间[：:]\s*(.+)/m.exec(t.lastCheckpoint)?.[1];
+      return tile(t, stamp ? `核验时间：${stamp}` : '分别查看打包、上传回执和云端校验。','夸克备份');
+    }) || '<p class="briefing-empty">目前没有待推进事项。</p>';
 }
 
 function renderBriefing() {
@@ -816,6 +899,16 @@ function renderBriefing() {
     return;
   }
 
+  const generatedAt = Date.parse(b.generatedAt);
+  const stale = !Number.isFinite(generatedAt) || daysSince(b.generatedAt) >= 1
+    || state.tasks.some((t) => Date.parse(t.updatedAt) > generatedAt);
+  if (stale) {
+    titleEl.textContent = '旧简报已过期';
+    timeEl.textContent = Number.isFinite(generatedAt) ? `生成于 ${formatShortDateTime(b.generatedAt)}` : '';
+    contentEl.className = 'briefing-empty';
+    contentEl.textContent = '上方的最新任务无需刷新简报。需要 AI 综合建议时，可重新生成。';
+    return;
+  }
   const openIds = new Set(state.tasks.filter(isOpenTask).map((task) => task.id));
   const savedActions = Array.isArray(b.topActions) ? b.topActions : [];
   const savedBlockers = Array.isArray(b.blockers) ? b.blockers : [];
@@ -964,6 +1057,9 @@ function renderTaskList() {
           : `${pct}%`;
 
       const fillClass = `is-${escapeHtml(task.status)}`;
+      const type = focusTaskType(task);
+      const checkpoint = type === 'reports' ? task.lastCheckpoint.split('\n').filter((line) => !/^(日报|周报) \d{4}-\d{2}-\d{2}[：:]/.test(line)).join('\n') : task.lastCheckpoint;
+      const specialized = type === 'reports' ? renderReportCard(task) : type === 'transfer' ? renderTransferCard(task) : '';
 
       const staleDays = daysSince(task.updatedAt);
       const isStale = task.status === 'active' && staleDays >= 3;
@@ -1003,18 +1099,18 @@ function renderTaskList() {
             </div>
           </div>
 
-          <div class="task-progress-row">
+          ${specialized || (totalSteps || task.progressMode === 'manual' ? `<div class="task-progress-row">
             <div class="progress-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${escapeHtml(task.title)} 进度">
               <div class="progress-fill ${fillClass}" style="width: ${pct}%"></div>
             </div>
             <span class="task-progress-label tabular">${escapeHtml(ratioText)}</span>
-          </div>
+          </div>` : '')}
 
           <div class="checkpoint-box">
-            <div class="cp-line">
+            ${type !== 'transfer' && checkpoint ? `<div class="cp-line">
               <span class="cp-tag">上次停在</span>
-              <span class="cp-text ${task.lastCheckpoint ? '' : 'cp-empty'}">${escapeHtml(task.lastCheckpoint || '未记录断点，点击编辑或用碎碎念更新')}</span>
-            </div>
+              <span class="cp-text">${escapeHtml(checkpoint)}</span>
+            </div>` : ''}
             <div class="cp-line">
               <span class="cp-tag cp-tag-next">下一步</span>
               <span class="cp-text ${task.nextAction ? '' : 'cp-empty'}">${escapeHtml(task.nextAction || '未设定下一步最小动作')}</span>
@@ -2312,6 +2408,11 @@ function bindEvents() {
     body.hidden = !body.hidden;
     btn.textContent = body.hidden ? '展开' : '收起';
     btn.setAttribute('aria-expanded', String(!body.hidden));
+  });
+
+  $('#hub-focus').addEventListener('click', (e) => {
+    const target = e.target.closest('[data-jump-task]');
+    if (target) jumpToTask(target.dataset.jumpTask);
   });
 
   $('#briefing-content').addEventListener('click', (e) => {
