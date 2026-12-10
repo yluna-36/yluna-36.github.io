@@ -160,13 +160,67 @@
       status.textContent = messages[error.code] || (error.retryAfterMs ? '稍微等一会儿，再来聊吧。' : '暂时连接不上，等网络恢复后再试。');
     } finally { busy = false; input.readOnly = false; updateButton(); }
   }
+  function wireIntroPreview() {
+    const toggle = panel.querySelector('.noa-intro-toggle');
+    const preview = panel.querySelector('.noa-intro-preview');
+    const normal = ['.noa-chat-log', '.noa-chat-topics', '.noa-chat-status', '.noa-chat-form', '.noa-chat-extras'].map(selector => panel.querySelector(selector));
+    const note = preview.querySelector('[data-intro-status]');
+    const summary = preview.querySelector('[data-intro-summary]');
+    const owner = preview.querySelector('[data-intro-owner]');
+    const begin = preview.querySelector('[data-intro-begin]');
+    const quiz = preview.querySelector('[data-intro-quiz]');
+    const share = preview.querySelector('[data-intro-share]');
+    const revoke = preview.querySelector('[data-intro-revoke]');
+    let mock = null;
+    function render() {
+      begin.hidden = mock !== null;
+      quiz.hidden = !mock || mock.revoked || mock.shared;
+      summary.hidden = !mock?.choice || mock.revoked;
+      summary.textContent = mock?.choice ? '对方可审核的摘要：' + mock.choice : '';
+      share.disabled = !mock?.choice || mock.shared || mock.revoked;
+      revoke.hidden = !mock || mock.revoked;
+      owner.textContent = mock?.shared && !mock.revoked ? '已同意分享（模拟）：' + mock.choice : '无可见摘要。';
+      note.textContent = !mock ? '这里只走示例流程，不联网、不发邀请。' : mock.revoked ? '已模拟撤销，本轮不能再操作。' : mock.shared ? '已模拟分享选定内容。' : '示例对象已同意开始，仍未分享内容。';
+    }
+    toggle.addEventListener('click', () => {
+      const active = preview.hidden;
+      preview.hidden = !active;
+      toggle.setAttribute('aria-pressed', String(active));
+      toggle.textContent = active ? '切回日常聊天' : '切换到「先聊聊」';
+      normal.forEach(element => { element.hidden = active; if (active) element.style.setProperty('display', 'none', 'important'); else element.style.removeProperty('display'); });
+      if (active) pauseAudio();
+      else { mock = null; render(); }
+      (active ? preview : input).focus({ preventScroll: true });
+    });
+    begin.addEventListener('click', () => { mock = { choice:'',shared:false,revoked:false }; render(); });
+    quiz.addEventListener('click', event => {
+      const button = event.target.closest('[data-intro-choice]');
+      if (!mock || mock.shared || mock.revoked || !button) return;
+      mock.choice = button.dataset.introChoice; render();
+    });
+    share.addEventListener('click', () => { if (mock?.choice && !mock.revoked) { mock.shared = true; render(); } });
+    revoke.addEventListener('click', () => { if (mock) { mock.revoked = true; mock.choice = ''; mock.shared = false; render(); } });
+    render();
+  }
   function make() {
     panel = document.createElement('section'); panel.className = 'noa-chat'; panel.hidden = true;
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', '和诺亚聊聊');
     panel.innerHTML = `<header class="noa-chat-header"><div><strong>诺亚 <span>✦</span></strong><small>生盐诺亚 · 里站书记 · 非官方 AI</small></div><button type="button" class="noa-chat-close" aria-label="关闭聊天">×</button></header><div class="noa-chat-log" role="log" aria-live="polite" aria-label="聊天记录"></div><div class="noa-chat-topics" aria-label="聊天话题"><button type="button" data-topic="介绍一下这个网站的主人吧。">介绍站长</button><button type="button" data-topic="你了解这个网页吗？带我逛逛吧。">带我逛逛</button><button type="button" data-topic="诺亚，你和优香平时是怎么相处的？">聊聊诺亚</button></div><p class="noa-chat-status" role="status"></p><form class="noa-chat-form"><label for="noa-chat-input">想和我说点什么？</label><textarea id="noa-chat-input" rows="2" maxlength="1200" placeholder="老师，今天想聊些什么？"></textarea><div class="noa-chat-actions"><button type="button" class="noa-chat-clear">清空对话</button><button type="submit" class="noa-chat-send">发送</button></div></form><div class="noa-chat-extras" tabindex="0" role="region" aria-label="语音示例与使用说明"><details class="noa-voice-sample"><summary>试听诺亚的声音 · AI 合成</summary><audio controls preload="none" src="/media/noa-voice-sample.wav" aria-label="诺亚语音示例"></audio><small>固定示例，可反复试听。聊天语音需点击生成：全站每天 10 次，每人 2 次，每次最多 60 字。</small></details><p class="noa-chat-note">文字每天 10 次，间隔 15 秒。AI 会收到消息及最近两轮对话，请勿填写隐私；本页对话在刷新或清空后重置。</p></div>`;
+    const switcher = document.createElement('div');
+    switcher.style.cssText = 'padding:.35rem .8rem;display:flex;justify-content:flex-start';
+    switcher.innerHTML = '<button type="button" class="noa-chat-clear noa-intro-toggle" aria-pressed="false">切换到「先聊聊」</button>';
+    panel.querySelector('header').after(switcher);
+    const intro = document.createElement('div');
+    intro.className = 'noa-intro-preview';
+    intro.hidden = true;
+    intro.tabIndex = -1;
+    intro.style.cssText = 'padding:.55rem .9rem 1rem;overflow:auto;flex:1;min-height:0;line-height:1.55';
+    intro.innerHTML = '<h3>先认识一下 <small>· 演示</small></h3><p>你好，我是诺亚，Yue 的 AI 助手。可以先了解一下彼此；聊完以后，哪些内容可以转给 Yue，由你来选。</p><p role="status" data-intro-status></p><button type="button" class="noa-chat-clear" data-intro-begin>模拟对方同意开始</button><fieldset data-intro-quiz hidden><legend>示例：周末喜欢怎样相处？</legend><button type="button" class="noa-chat-clear" data-intro-choice="喜欢随意散步，慢慢熟悉。">随意散步</button> <button type="button" class="noa-chat-clear" data-intro-choice="更喜欢先线上聊一聊。">先线上聊聊</button> <button type="button" class="noa-chat-clear" data-intro-choice="这一题先跳过。">跳过</button><p data-intro-summary hidden></p><button type="button" class="noa-chat-clear" data-intro-share disabled>模拟确认分享</button></fieldset><p><button type="button" class="noa-chat-clear" data-intro-revoke hidden>模拟撤销</button></p><details><summary>查看站长能看到什么</summary><p data-intro-owner></p></details>';
+    panel.appendChild(intro);
     document.body.appendChild(panel);
     input = panel.querySelector('textarea'); log = panel.querySelector('.noa-chat-log');
     status = panel.querySelector('.noa-chat-status'); send = panel.querySelector('.noa-chat-send');
+    wireIntroPreview();
     panel.querySelector('.noa-chat-close').addEventListener('click', () => close());
     panel.querySelector('form').addEventListener('submit', submit);
     panel.querySelector('.noa-chat-clear').addEventListener('click', () => {
