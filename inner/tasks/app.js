@@ -855,16 +855,31 @@ function renderTransferCard(task) {
     <p>${escapeHtml(values.get('核验时间') ? `核验时间：${values.get('核验时间')}` : '核验时间未登记；不视为实时进度。')}</p></div>`;
 }
 
+function waitingForReply(task) {
+  const action = task.nextAction || '';
+  const explicit = /^(?:等待回复|等待结果|等对方回复|待外部回复)[：:]\s*(.+)$/.exec(action);
+  if (explicit) return explicit[1];
+  // Recognize the already-submitted application’s existing instruction only.
+  // A new actionable instruction (for interview or materials) leaves this group.
+  if (/^奇绩创坛.*创业营申请/.test(task.title) && /^留意奇绩的审核、面试或补材料通知/.test(action)) return action;
+  return '';
+}
+
 function renderFocusBoard() {
   const el = $('#hub-focus');
   if (!el) return;
   const rank = { high:0, medium:1, low:2 };
   const ordered = state.tasks.filter((t) => t.status === 'active' || t.status === 'blocked')
     .sort((a,b) => (rank[a.priority] ?? 3) - (rank[b.priority] ?? 3) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  const automation = ordered.filter((t) => t.category === '长期自动化');
   const owner = ordered.filter(ownerDecision);
-  const blockers = ordered.filter((t) => t.blocker && !ownerDecision(t));
-  const routine = ordered.filter((t) => focusTaskType(t) === 'reports' || focusTaskType(t) === 'transfer');
-  const next = ordered.filter((t) => !ownerDecision(t) && !t.blocker && !routine.includes(t) && t.nextAction && t.category !== '公司工作');
+  const blocked = (t) => t.status === 'blocked' || Boolean(t.blocker);
+  const blockers = ordered.filter((t) => blocked(t) && !ownerDecision(t));
+  const available = ordered.filter((t) => !blocked(t) && t.category !== '公司工作');
+  const routine = available.filter((t) => !automation.includes(t) && focusTaskType(t));
+  const waiting = available.filter((t) => !automation.includes(t) && !routine.includes(t) && waitingForReply(t));
+  const next = available.filter((t) => !automation.includes(t) && !routine.includes(t) && !waiting.includes(t) && t.nextAction);
+  const healthyAutomation = automation.filter((t) => !blocked(t));
   const tile = (t, copy, shortTitle) => `<button type="button" class="briefing-focus-card" data-jump-task="${escapeHtml(t.id)}">
       <span class="bf-title">${escapeHtml(shortTitle || t.title)}</span>
       <span class="bf-step">${escapeHtml(copy)}</span>
@@ -872,7 +887,9 @@ function renderFocusBoard() {
   const group = (label, rows, format) => rows.length ? `<section class="hub-focus-group"><h3>${label}</h3><div class="briefing-actions-grid">${rows.map(format).join('')}</div></section>` : '';
   el.innerHTML = group('等你确认', owner, (t) => tile(t,ownerDecision(t)))
     + group('可以推进', next.slice(0,3), (t) => tile(t,t.nextAction))
-    + group('卡点与待核验', blockers.filter((t) => t.category !== '公司工作'), (t) => tile(t,t.blocker))
+    + group('卡点与待核验', blockers.filter((t) => t.category !== '公司工作'), (t) => tile(t,t.blocker || '任务已标为卡住，打开查看详情。'))
+    + group('等待回复', waiting, (t) => tile(t,waitingForReply(t)))
+    + group('长期自动化', healthyAutomation, (t) => tile(t,t.nextAction || '由定时任务跟进。'))
     + group('定期任务', routine, (t) => {
       if (focusTaskType(t) === 'reports') {
         const day = shanghaiDay(), week=currentReportWeek(day), rows=reportEntries(t);
