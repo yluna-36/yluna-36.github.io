@@ -1025,6 +1025,8 @@ function getFilteredTasks() {
     .sort((a, b) => {
       const sw = (statusWeight[a.status] ?? 9) - (statusWeight[b.status] ?? 9);
       if (sw !== 0) return sw;
+      // In the completed tab, recent activity matters more than past priority.
+      if (state.filterStatus === 'done') return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
       const pw = (prioWeight[a.priority] ?? 9) - (prioWeight[b.priority] ?? 9);
       if (pw !== 0) return pw;
       return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
