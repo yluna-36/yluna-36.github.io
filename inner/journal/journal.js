@@ -1,3 +1,5 @@
+import {listenLedger} from "../tasks/hours-preview.js?v=20261211c";
+import {lotEstimate} from "./hours-expiry.js?v=20261211b";
 import {mountAssistant} from './assistant-entry.js';
 import {journalRecords} from './context.js?v=20261211b';
 import {openVault, same} from './vault.js';
@@ -6,7 +8,7 @@ import {mountHours} from './hours.js?v=20261211b';
 const $ = id=>document.getElementById(id);
 const names={hours:'加班与调休',finance:'收支与存钱',payroll:'工资到账',allowance:'工作日饭补'};
 const section=new URLSearchParams(location.search).get('view') || 'home';
-let token, vault, latest, stop, updateView=()=>{}, unsaved=false;
+let token, vault, latest, stop, stopHoursPreview, updateView=()=>{}, unsaved=false;
 const report=text=>{$('status').textContent=text};
 function receive(snapshot) {
   if(latest && snapshot.rev<=latest.rev) return;
@@ -108,6 +110,20 @@ function draw(){
   }else if(section==='payroll'||section==='finance')updateView=mountFinance(root);
   else if(section==='allowance')updateView=mountAllowance(root);
 }
+function startHoursPreview(){
+  if (stopHoursPreview) return;
+  if (!previewPair) return;
+  stopHoursPreview=listenLedger(previewPair,async()=>{
+    if (!token || $('inside').hidden) throw Error("locked");
+    const read=await vault.read();
+    receive(read);
+    return latest.data.hours;
+  }, lotEstimate);
+}
+window.addEventListener('pagehide',()=>{stopHoursPreview?.();stopHoursPreview=null;});
+window.addEventListener('pageshow',(event)=>{
+  if (event.persisted && token && section==='hours' && !$('inside').hidden) startHoursPreview();
+});
 async function unlock(key) {
   $('gate').querySelector('button').disabled=true;
   try{
@@ -115,6 +131,7 @@ async function unlock(key) {
     sessionStorage.setItem('lifeJournalSession',key);
     $('secret').value='';$('gate').hidden=true;$('inside').hidden=false;
     draw();report('已解锁，已读取云端记录');
+    if (section==='hours') startHoursPreview();
     stop=vault.listen(receive,status=>{if(!unsaved)report(status)});
     window.addEventListener('pageshow',()=>vault.read().then(receive).catch(e=>report(e.message)));
   }catch(e){report(e.message);sessionStorage.removeItem('lifeJournalSession')}
@@ -129,9 +146,11 @@ $('share').onclick=async()=>{
   try{await navigator.clipboard.writeText(location.origin+location.pathname+location.search+'#k='+token);report('专属解锁链接已复制，可在自己的另一台设备打开。')}
   catch{report('复制失败，请从 Mac 手账文件夹打开专属入口。')}
 };
-$('lock').onclick=()=>{if(unsaved&&!confirm('仍有未同步修改，确定锁定？'))return;unsaved=false;stop?.();sessionStorage.removeItem('lifeJournalSession');location.replace(location.pathname)};
+$('lock').onclick=()=>{if(unsaved&&!confirm('仍有未同步修改，确定锁定？'))return;unsaved=false;stopHoursPreview?.();stopHoursPreview=null;stop?.();sessionStorage.removeItem('lifeJournalSession');location.replace(location.pathname)};
 window.addEventListener('beforeunload',e=>{if(unsaved){e.preventDefault();e.returnValue=''}});
-const hashKey=new URLSearchParams(location.hash.slice(1)).get('k');
+const hashParams=new URLSearchParams(location.hash.slice(1));
+const hashKey=hashParams.get('k');
+const previewPair=hashParams.get('hubPreview');
 if(location.hash)history.replaceState(null,'',location.pathname+location.search);
 const saved=hashKey || sessionStorage.getItem('lifeJournalSession');
 if(saved)unlock(saved);
