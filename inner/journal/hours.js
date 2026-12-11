@@ -1,3 +1,5 @@
+import {workDate, lotEstimate, rowKey} from "./hours-expiry.js?v=20261211";
+
 const KIND_LABELS = Object.freeze({
   opening: "期初",
   overtime: "加班",
@@ -16,15 +18,8 @@ function pad2(value) {
   return String(value).padStart(2, "0");
 }
 
-function currentMonth() {
-  const now = new Date();
-  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}`;
-}
-
-function currentDate() {
-  const now = new Date();
-  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
-}
+function currentMonth() { return workDate().slice(0, 7); }
+function currentDate() { return workDate(); }
 
 function monthOf(date) {
   if (typeof date !== "string") return "";
@@ -155,6 +150,8 @@ export function mountHours(root, rows, onSave) {
     hours: `${prefix}-hours`,
     claim: `${prefix}-claim`,
     note: `${prefix}-note`,
+    credit: `${prefix}-credit`,
+    expiry: `${prefix}-expiry`,
   };
 
   let stateRows = cloneRows(rows);
@@ -180,20 +177,24 @@ export function mountHours(root, rows, onSave) {
   const balanceGrid = element("div", "hours-balance-grid");
   const actualBalanceItem = element("div", "hours-balance-item");
   actualBalanceItem.append(
-    element("span", "hours-balance-label", "实际余额"),
+    element("span", "hours-balance-label", "有入账日的可用估算"),
   );
   const actualBalanceValue = element("strong", "hours-balance-value");
   actualBalanceItem.append(actualBalanceValue);
 
   const plannedBalanceItem = element("div", "hours-balance-item");
   plannedBalanceItem.append(
-    element("span", "hours-balance-label", "计划后余额"),
+    element("span", "hours-balance-label", "30 天内到期"),
   );
   const plannedBalanceValue = element("strong", "hours-balance-value");
   plannedBalanceItem.append(plannedBalanceValue);
 
   balanceGrid.append(actualBalanceItem, plannedBalanceItem);
-  summary.append(summaryTitle, balanceGrid);
+  const expirySummary = element("p", "hours-hint");
+  const expiryList = element("ul", "hours-expiry-list");
+  const expiryRules = element("p", "hours-hint",
+    "这是个人估算，不是公司余额。按入账日加 6 个自然月暂算，月底超出则取当月末日；暂按到期日当天仍可用。公司明确给出到期日时优先用该日。已发生调休暂按先到期先扣；缺入账日的期初或旧账不猜日期。");
+  summary.append(summaryTitle, balanceGrid, expirySummary, expiryList, expiryRules);
 
   const monthly = element("section", "hours-monthly");
   const filter = element("div", "hours-filter");
@@ -230,6 +231,7 @@ export function mountHours(root, rows, onSave) {
     headRow.append(cell);
   }
   tableHead.append(headRow);
+  headRow.insertBefore(element("th", "", "入账 / 到期"), headRow.lastElementChild);
   const tableBody = element("tbody");
   table.append(tableHead, tableBody);
 
@@ -323,6 +325,19 @@ export function mountHours(root, rows, onSave) {
   }
   claimField.append(claimLabel, claimSelect);
 
+  const creditField = element("div", "hours-field");
+  const creditLabel = element("label", "hours-label", "公司入账日（可留空）");
+  creditLabel.htmlFor = ids.credit;
+  const creditInput = element("input");
+  creditInput.id = ids.credit; creditInput.type = "date";
+  creditField.append(creditLabel, creditInput, element("span", "hours-hint", "实际入账后再填；批准或申报不等于到账"));
+  const expiryField = element("div", "hours-field");
+  const expiryLabel = element("label", "hours-label", "公司到期日（可留空）");
+  expiryLabel.htmlFor = ids.expiry;
+  const expiryInput = element("input");
+  expiryInput.id = ids.expiry; expiryInput.type = "date";
+  expiryField.append(expiryLabel, expiryInput, element("span", "hours-hint", "如公司系统有明确日期，按它覆盖个人估算"));
+
   const noteField = element("div", "hours-field");
   const noteLabel = element("label", "hours-label", "备注");
   noteLabel.htmlFor = ids.note;
@@ -348,19 +363,13 @@ export function mountHours(root, rows, onSave) {
     hoursField,
     plannedField,
     claimField,
+    creditField,
+    expiryField,
     noteField,
     actions,
   );
   formSection.append(formTitle, form);
   app.append(summary, monthly, history, formSection);
-
-  function sumMinutes(filterFn, kinds = ["overtime", "leave"]) {
-    return stateRows.reduce((total, row) => {
-      if (!kinds.includes(row.kind)) return total;
-      if (!filterFn(row)) return total;
-      return total + minutesOf(row);
-    }, 0);
-  }
 
   function inScope(row) {
     if (selectedMonth === SCOPE_ALL) return true;
@@ -368,19 +377,22 @@ export function mountHours(root, rows, onSave) {
     return monthOf(row.date) === selectedMonth;
   }
 
+  let calculated;
   function renderBalance() {
-    const opening = sumMinutes(() => true, ["opening"]);
-    const actualOvertime = sumMinutes((row) => !row.planned, ["overtime"]);
-    const actualLeave = sumMinutes((row) => !row.planned, ["leave"]);
-    const allOvertime = sumMinutes(() => true, ["overtime"]);
-    const allLeave = sumMinutes(() => true, ["leave"]);
-
-    actualBalanceValue.textContent = formatDuration(
-      opening + actualOvertime - actualLeave,
-    );
-    plannedBalanceValue.textContent = formatDuration(
-      opening + allOvertime - allLeave,
-    );
+    calculated = lotEstimate(stateRows);
+    const v = calculated;
+    actualBalanceValue.textContent = !v.lots.length && !v.complete ? "资料待补" : formatDuration(v.available);
+    plannedBalanceValue.textContent = !v.lots.length && !v.complete ? "资料待补" : formatDuration(v.soon);
+    expirySummary.textContent = [
+      v.unknown ? `尚不能核对入账的记录：${formatDuration(v.unknown)}` : "",
+      v.unmatched ? `尚无法匹配批次的已发生调休：${formatDuration(v.unmatched)}` : "",
+      v.pending ? `未申报或未到账：${formatDuration(v.pending)}` : "",
+      v.expired ? `已到期未使用：${formatDuration(v.expired)}` : "",
+      v.planned ? `计划调休（未扣减）：${formatDuration(v.planned)}` : "",
+    ].filter(Boolean).join("；");
+    expiryList.replaceChildren(...v.lots.filter(l=>l.remaining && l.state!=="可用" && l.state!=="已到期").map(l=>
+      element("li", "", `${l.expiry}${l.explicit?"（公司）":"（暂算）"} · ${formatDuration(l.remaining)} · ${l.state}`)));
+    expiryList.hidden = !expiryList.childElementCount;
   }
 
   function renderMonthOptions() {
@@ -490,6 +502,15 @@ export function mountHours(root, rows, onSave) {
         ),
       );
 
+      const lot = calculated?.byRow.get(rowKey(row));
+      const dateInfo = lot ? [
+        lot.credit ? `入账：${lot.credit}` : "",
+        lot.expiry ? `到期：${lot.expiry}${lot.explicit?"（公司）":"（暂算）"}` : "",
+        lot.state,
+        !lot.state.includes("待核对") && !row.planned && lot.credit && !lot.state.includes("不计余额")
+          ? `剩余 ${formatDuration(lot.remaining)}` : "",
+      ].filter(Boolean).join("；") : "—";
+      tr.append(element("td", "hours-record-expiry", dateInfo));
       const actionCell = element("td", "hours-record-actions");
       const editButton = element("button", "hours-edit", "编辑");
       editButton.type = "button";
@@ -507,6 +528,8 @@ export function mountHours(root, rows, onSave) {
   }
 
   function refreshControls() {
+    creditField.hidden = expiryField.hidden = kindSelect.value === "leave";
+    creditInput.disabled = expiryInput.disabled = saving || kindSelect.value === "leave";
     submitButton.disabled = saving || editConflict;
     submitButton.textContent = saving ? "保存中…" : "保存";
     cancelButton.disabled = saving;
@@ -566,6 +589,8 @@ export function mountHours(root, rows, onSave) {
     plannedRadio.checked = false;
     claimSelect.value = "未标注";
     noteInput.value = "";
+    creditInput.value = "";
+    expiryInput.value = "";
     dateInput.required = true;
     refreshControls();
   }
@@ -592,6 +617,8 @@ export function mountHours(root, rows, onSave) {
       ? row.claim
       : "未标注";
     noteInput.value = typeof row.note === "string" ? row.note : "";
+    creditInput.value = row.creditedOn ?? "";
+    expiryInput.value = row.expiresOn ?? "";
     dateInput.required = kindSelect.value !== "opening";
 
     clearMessages();
@@ -623,6 +650,14 @@ export function mountHours(root, rows, onSave) {
     const kind = kindSelect.value;
     const claim = claimSelect.value;
     const hoursText = hoursInput.value.trim();
+    const creditedOn = kind === "leave" ? "" : creditInput.value;
+    const expiresOn = kind === "leave" ? "" : expiryInput.value;
+    if ((creditedOn && (!isValidDate(creditedOn) || (date && creditedOn < date))) ||
+        (expiresOn && (!isValidDate(expiresOn) || (creditedOn && expiresOn < creditedOn)))) {
+      return {error:"请核对日期：入账不得早于记录日，到期不得早于入账。"};
+    }
+    if ((creditedOn || expiresOn) && plannedRadio.checked) return {error:"计划记录不能填实际入账或公司到期日。"};
+    if ((creditedOn || expiresOn) && kind==="overtime" && claim==="未申报") return {error:"未申报记录不能填实际入账或公司到期日。"};
 
     if (!KIND_VALUES.includes(kind)) {
       return { error: "请选择有效的工时种类。" };
@@ -658,6 +693,8 @@ export function mountHours(root, rows, onSave) {
         planned: plannedRadio.checked,
         claim,
         note: noteInput.value,
+        creditedOn,
+        expiresOn,
       },
     };
   }
@@ -779,6 +816,7 @@ export function mountHours(root, rows, onSave) {
   });
 
   kindSelect.addEventListener("change", () => {
+    refreshControls();
     dateInput.required = kindSelect.value !== "opening";
   });
 
