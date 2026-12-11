@@ -51,7 +51,7 @@ const syncInnerPet = () => {
         }
         const script = document.createElement('script');
         script.id = 'yluna-inner-pet-script';
-        script.src = '/js/inner-pet.js?v=20261210-love-intro';
+        script.src = '/js/inner-pet.js?v=20261211-sites-entry';
         script.async = true;
         script.onload = () => {
             innerPetLoading = false;
