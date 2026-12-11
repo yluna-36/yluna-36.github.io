@@ -20,6 +20,7 @@ function shiftMonths(date, offset) {
 }
 export const sixMonths = credited => shiftMonths(credited, 6);
 export const remindOn = expiry => shiftMonths(expiry, -2);
+export const nextRunDay = workDay => valid(workDay) ? shiftMonths(workDay, 1).slice(0,7)+"-03" : "";
 const quantity = row => Number.isSafeInteger(row.minutes) && row.minutes>0 ? row.minutes : 0;
 export const rowKey = row => `${typeof row.id}:${String(row.id)}`;
 export function lotEstimate(rows, today = workDate()) {
@@ -39,7 +40,9 @@ export function lotEstimate(rows, today = workDate()) {
       continue;
     }
     if (row.kind!=="opening" && row.kind!=="overtime") continue;
-    const credit=valid(row.creditedOn)?row.creditedOn:"";
+    const supplied = row.creditedOn != null && row.creditedOn !== "";
+    const inferredCredit = row.kind==="overtime" && row.claim==="已到账" && !supplied && valid(row.date);
+    const credit = inferredCredit ? nextRunDay(row.date) : valid(row.creditedOn) ? row.creditedOn : "";
     const explicit=valid(row.expiresOn)?row.expiresOn:"";
     const expiry=explicit||sixMonths(credit);
     let state="";
@@ -55,7 +58,7 @@ export function lotEstimate(rows, today = workDate()) {
     } else {
       if (!m) report(row,"creditMinutes");
       if (!valid(row.date)) report(row,"workDate");
-      if (!credit) report(row,row.creditedOn?"invalidCreditDate":"missingCreditDate");
+      if (!credit) report(row,supplied?"invalidCreditDate":"missingCreditDate");
       else if (valid(row.date) && credit<row.date) report(row,"creditBeforeWork");
       if (row.expiresOn && !explicit) report(row,"invalidExpiry");
       if (credit && explicit && explicit<credit) report(row,"expiryBeforeCredit");
@@ -63,11 +66,12 @@ export function lotEstimate(rows, today = workDate()) {
         state="资料待核对"; unknown+=m;
       }
     }
-    const l = {credit, expiry, explicit:Boolean(explicit), original:m, remaining:m, reminderOn:remindOn(expiry), state, key:rowKey(row), id:row.id};
+    const l = {workDate:row.date, credit, inferredCredit, expiry, explicit:Boolean(explicit), original:m, remaining:m, reminderOn:remindOn(expiry), state, key:rowKey(row), id:row.id};
     byRow.set(l.key,l);
     if (!state) lots.push(l);
   }
-  lots.sort((a,b)=>a.expiry.localeCompare(b.expiry)||a.credit.localeCompare(b.credit)||a.key.localeCompare(b.key));
+  // Oldest actual overtime first, regardless of its expiry; expiry limits eligibility only.
+  lots.sort((a,b)=>a.workDate.localeCompare(b.workDate)||a.credit.localeCompare(b.credit)||a.key.localeCompare(b.key));
   leaves.sort((a,b)=>a.date.localeCompare(b.date)||rowKey(a).localeCompare(rowKey(b)));
   for(let i=0;i<leaves.length;i++) {
     const r=leaves[i]; let remaining=quantity(r);

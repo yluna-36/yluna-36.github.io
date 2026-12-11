@@ -1,4 +1,4 @@
-import {workDate, lotEstimate, rowKey} from "./hours-expiry.js?v=20261211d";
+import {workDate, lotEstimate, rowKey} from "./hours-expiry.js?v=20261211e";
 
 const KIND_LABELS = Object.freeze({
   opening: "期初",
@@ -7,7 +7,7 @@ const KIND_LABELS = Object.freeze({
 });
 
 const KIND_VALUES = Object.freeze(["opening", "overtime", "leave"]);
-const CLAIM_VALUES = Object.freeze(["未标注", "未申报", "待到账", "已申报", "已批准", "已由明细替代"]);
+const CLAIM_VALUES = Object.freeze(["未标注", "未申报", "待到账", "已申报", "已批准", "已到账", "已由明细替代"]);
 const SCOPE_ALL = "all";
 const SCOPE_UNKNOWN = "unknown";
 
@@ -193,7 +193,7 @@ export function mountHours(root, rows, onSave) {
   const expirySummary = element("p", "hours-hint");
   const expiryList = element("ul", "hours-expiry-list");
   const expiryRules = element("p", "hours-hint",
-    "这是个人估算，不是公司余额。按入账日加 6 个自然月暂算，月底超出则取当月末日；暂按到期日当天仍可用。公司明确给出到期日时优先用该日。已发生调休暂按先到期先扣；缺入账日的期初或旧账不猜日期。提醒在每笔到期前两个自然月开始显示（遇短月取月底）。");
+    "这是个人估算，不是公司余额。按入账日加 6 个自然月暂算，月底超出则取当月末日；暂按到期日当天仍可用。公司明确给出到期日时优先用该日。已发生且未匹配的调休按加班日从早到晚抵扣，只扣调休当天已入账且未过期的时长；缺入账日的期初或旧账不猜日期。提醒在每笔到期前两个自然月开始显示（遇短月取月底）。已确认到账但缺具体日期，暂按加班次月 3 日；若知道实际入账日请填写。");
   const reviewBox = element("section", "hours-review-box");
   const reviewTitle = element("h3", "", "这些记录需要核对");
   reviewTitle.id = `${prefix}-review-title`;
@@ -336,7 +336,7 @@ export function mountHours(root, rows, onSave) {
   creditLabel.htmlFor = ids.credit;
   const creditInput = element("input");
   creditInput.id = ids.credit; creditInput.type = "date";
-  creditField.append(creditLabel, creditInput, element("span", "hours-hint", "实际入账后再填；批准或申报不等于到账"));
+  creditField.append(creditLabel, creditInput, element("span", "hours-hint", "已到账但日期不详，可选「已到账」并留空，按加班次月 3 日暂算；批准或申报不等于到账"));
   const expiryField = element("div", "hours-field");
   const expiryLabel = element("label", "hours-label", "公司到期日（可留空）");
   expiryLabel.htmlFor = ids.expiry;
@@ -389,7 +389,7 @@ export function mountHours(root, rows, onSave) {
     creditMinutes:"缺有效工时：按该笔实际入账的小时数补填。",
     workDate:"缺加班日期：补填实际加班日。",
     invalidCreditDate:"入账日无效：核对后重新选择。",
-    missingCreditDate:"缺公司入账日：已到账就填写；确定尚未到账可选择「待到账」，不要猜日期。",
+    missingCreditDate:"缺公司入账日：确认已到账可选择「已到账」，日期不详时按次月 3 日暂算；确定尚未到账则选「待到账」。",
     creditBeforeWork:"入账早于加班：请核对两个日期。",
     invalidExpiry:"公司到期日无效：重新选择；没有官方日期则留空并保留暂算。",
     expiryBeforeCredit:"到期早于入账：请核对公司明细。",
@@ -419,12 +419,13 @@ export function mountHours(root, rows, onSave) {
     plannedBalanceValue.textContent = !v.complete ? "资料待补" : formatDuration(v.soon);
     expirySummary.textContent = [
       v.unknown ? `尚不能核对入账的记录：${formatDuration(v.unknown)}` : "",
+      v.lots.some(l=>l.inferredCredit) ? "部分已到账记录按加班次月 3 日暂算" : "",
       v.unmatched ? `尚无法匹配批次的已发生调休：${formatDuration(v.unmatched)}` : "",
       v.pending ? `未申报或未到账：${formatDuration(v.pending)}` : "",
       v.expired ? `已到期未使用：${formatDuration(v.expired)}` : "",
       v.planned ? `计划调休（未扣减）：${formatDuration(v.planned)}` : "",
     ].filter(Boolean).join("；");
-    expiryList.replaceChildren(...v.lots.filter(l=>l.remaining && l.state!=="可用" && l.state!=="已到期").map(l=>
+    expiryList.replaceChildren(...v.lots.filter(l=>l.remaining && l.state!=="可用" && l.state!=="已到期").sort((a,b)=>a.expiry.localeCompare(b.expiry)).map(l=>
       element("li", "", `${l.expiry}${l.explicit?"（公司）":"（暂算）"} · ${formatDuration(l.remaining)} · ${l.state}（${l.reminderOn} 起提醒）`)));
     expiryList.hidden = !expiryList.childElementCount;
     reviewBox.hidden = v.complete;
@@ -540,7 +541,7 @@ export function mountHours(root, rows, onSave) {
 
       const lot = calculated?.byRow.get(rowKey(row));
       const dateInfo = lot ? [
-        lot.credit ? `入账：${lot.credit}` : "",
+        lot.credit ? `入账：${lot.credit}${lot.inferredCredit?"（次月 3 日暂算）":""}` : "",
         lot.expiry ? `到期：${lot.expiry}${lot.explicit?"（公司）":"（暂算）"}` : "",
         lot.state,
         !lot.state.includes("待核对") && !row.planned && lot.credit && !lot.state.includes("不计余额")

@@ -1,8 +1,8 @@
-import {lotEstimate} from "./hours-expiry.js?v=20261211d";
+import {lotEstimate} from "./hours-expiry.js?v=20261211e";
 export function journalRecords(kind,data){
   if(kind==='hours'){
     const estimate=lotEstimate(data.hours);
-    return {口径:"个人六个月估算，非公司余额；未知入账日不计入；按先到期先扣，需与公司核对",
+    return {口径:"个人六个月估算，非公司余额；未确认到账且缺日期不计入；已到账缺日期按加班次月 3 日暂算；有效批次按最早加班先扣，需与公司核对",
       已知批次可用估算分钟:estimate.lots.length||estimate.complete?estimate.available:null,
       提前两个月提醒分钟:estimate.complete?estimate.soon:null,
       待核对分钟:estimate.unknown,未匹配调休分钟:estimate.unmatched,已到期分钟:estimate.expired,
