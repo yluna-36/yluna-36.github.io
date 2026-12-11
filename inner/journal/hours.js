@@ -1,4 +1,4 @@
-import {workDate, lotEstimate, rowKey} from "./hours-expiry.js?v=20261211";
+import {workDate, lotEstimate, rowKey} from "./hours-expiry.js?v=20261211b";
 
 const KIND_LABELS = Object.freeze({
   opening: "期初",
@@ -184,7 +184,7 @@ export function mountHours(root, rows, onSave) {
 
   const plannedBalanceItem = element("div", "hours-balance-item");
   plannedBalanceItem.append(
-    element("span", "hours-balance-label", "30 天内到期"),
+    element("span", "hours-balance-label", "两个月内到期提醒"),
   );
   const plannedBalanceValue = element("strong", "hours-balance-value");
   plannedBalanceItem.append(plannedBalanceValue);
@@ -193,7 +193,7 @@ export function mountHours(root, rows, onSave) {
   const expirySummary = element("p", "hours-hint");
   const expiryList = element("ul", "hours-expiry-list");
   const expiryRules = element("p", "hours-hint",
-    "这是个人估算，不是公司余额。按入账日加 6 个自然月暂算，月底超出则取当月末日；暂按到期日当天仍可用。公司明确给出到期日时优先用该日。已发生调休暂按先到期先扣；缺入账日的期初或旧账不猜日期。");
+    "这是个人估算，不是公司余额。按入账日加 6 个自然月暂算，月底超出则取当月末日；暂按到期日当天仍可用。公司明确给出到期日时优先用该日。已发生调休暂按先到期先扣；缺入账日的期初或旧账不猜日期。提醒在每笔到期前两个自然月开始显示（遇短月取月底）。");
   summary.append(summaryTitle, balanceGrid, expirySummary, expiryList, expiryRules);
 
   const monthly = element("section", "hours-monthly");
@@ -391,7 +391,7 @@ export function mountHours(root, rows, onSave) {
       v.planned ? `计划调休（未扣减）：${formatDuration(v.planned)}` : "",
     ].filter(Boolean).join("；");
     expiryList.replaceChildren(...v.lots.filter(l=>l.remaining && l.state!=="可用" && l.state!=="已到期").map(l=>
-      element("li", "", `${l.expiry}${l.explicit?"（公司）":"（暂算）"} · ${formatDuration(l.remaining)} · ${l.state}`)));
+      element("li", "", `${l.expiry}${l.explicit?"（公司）":"（暂算）"} · ${formatDuration(l.remaining)} · ${l.state}（${l.reminderOn} 起提醒）`)));
     expiryList.hidden = !expiryList.childElementCount;
   }
 
