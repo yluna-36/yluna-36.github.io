@@ -1,10 +1,10 @@
-import {lotEstimate} from "./hours-expiry.js?v=20261211b";
+import {lotEstimate} from "./hours-expiry.js?v=20261211d";
 export function journalRecords(kind,data){
   if(kind==='hours'){
     const estimate=lotEstimate(data.hours);
     return {口径:"个人六个月估算，非公司余额；未知入账日不计入；按先到期先扣，需与公司核对",
       已知批次可用估算分钟:estimate.lots.length||estimate.complete?estimate.available:null,
-      提前两个月提醒分钟:estimate.lots.length||estimate.complete?estimate.soon:null,
+      提前两个月提醒分钟:estimate.complete?estimate.soon:null,
       待核对分钟:estimate.unknown,未匹配调休分钟:estimate.unmatched,已到期分钟:estimate.expired,
       最近记录:data.hours.slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,60).map(r=>({日期:r.date||'期初',类型:({leave:'调休',overtime:'加班',opening:'期初'})[r.kind],分钟:r.minutes,计划:r.planned,申报:r.claim}))};
   }

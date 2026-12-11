@@ -1,9 +1,9 @@
 import {listenLedger} from "../tasks/hours-preview.js?v=20261211c";
-import {lotEstimate} from "./hours-expiry.js?v=20261211b";
+import {lotEstimate} from "./hours-expiry.js?v=20261211d";
 import {mountAssistant} from './assistant-entry.js';
-import {journalRecords} from './context.js?v=20261211b';
+import {journalRecords} from './context.js?v=20261211d';
 import {openVault, same} from './vault.js';
-import {mountHours} from './hours.js?v=20261211b';
+import {mountHours} from './hours.js?v=20261211d';
 
 const $ = id=>document.getElementById(id);
 const names={hours:'加班与调休',finance:'收支与存钱',payroll:'工资到账',allowance:'工作日饭补'};

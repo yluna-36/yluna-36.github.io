@@ -1,4 +1,4 @@
-import {workDate, lotEstimate, rowKey} from "./hours-expiry.js?v=20261211b";
+import {workDate, lotEstimate, rowKey} from "./hours-expiry.js?v=20261211d";
 
 const KIND_LABELS = Object.freeze({
   opening: "期初",
@@ -7,7 +7,7 @@ const KIND_LABELS = Object.freeze({
 });
 
 const KIND_VALUES = Object.freeze(["opening", "overtime", "leave"]);
-const CLAIM_VALUES = Object.freeze(["未标注", "未申报", "已申报", "已批准"]);
+const CLAIM_VALUES = Object.freeze(["未标注", "未申报", "待到账", "已申报", "已批准", "已由明细替代"]);
 const SCOPE_ALL = "all";
 const SCOPE_UNKNOWN = "unknown";
 
@@ -194,7 +194,13 @@ export function mountHours(root, rows, onSave) {
   const expiryList = element("ul", "hours-expiry-list");
   const expiryRules = element("p", "hours-hint",
     "这是个人估算，不是公司余额。按入账日加 6 个自然月暂算，月底超出则取当月末日；暂按到期日当天仍可用。公司明确给出到期日时优先用该日。已发生调休暂按先到期先扣；缺入账日的期初或旧账不猜日期。提醒在每笔到期前两个自然月开始显示（遇短月取月底）。");
-  summary.append(summaryTitle, balanceGrid, expirySummary, expiryList, expiryRules);
+  const reviewBox = element("section", "hours-review-box");
+  const reviewTitle = element("h3", "", "这些记录需要核对");
+  reviewTitle.id = `${prefix}-review-title`;
+  reviewBox.setAttribute("aria-labelledby", reviewTitle.id);
+  const reviewList = element("ul");
+  reviewBox.append(reviewTitle, element("p", "hours-hint", "仅在手账内显示。没有公司明细先保留待核对，不把期初总数或账户剩余当作一笔新加班。"), reviewList);
+  summary.append(summaryTitle, balanceGrid, expirySummary, expiryList, expiryRules, reviewBox);
 
   const monthly = element("section", "hours-monthly");
   const filter = element("div", "hours-filter");
@@ -377,12 +383,40 @@ export function mountHours(root, rows, onSave) {
     return monthOf(row.date) === selectedMonth;
   }
 
+  const explanations = {
+    leaveMinutes:"缺有效工时：按实际使用的调休小时数补填。",
+    leaveDate:"缺调休实际日期：补填公司实际扣减的日期。",
+    creditMinutes:"缺有效工时：按该笔实际入账的小时数补填。",
+    workDate:"缺加班日期：补填实际加班日。",
+    invalidCreditDate:"入账日无效：核对后重新选择。",
+    missingCreditDate:"缺公司入账日：已到账就填写；确定尚未到账可选择「待到账」，不要猜日期。",
+    creditBeforeWork:"入账早于加班：请核对两个日期。",
+    invalidExpiry:"公司到期日无效：重新选择；没有官方日期则留空并保留暂算。",
+    expiryBeforeCredit:"到期早于入账：请核对公司明细。",
+    pendingConflict:"未申报或待到账却填写了入账/到期日，请根据公司记录更正状态或日期。",
+    openingSnapshot:"期初总数没有逐笔到期信息：先核对并补全公司批次明细；确认替代后把期初标成「已由明细替代」，不要把净余额当新加班重复扣减。",
+  };
+  function reviewItem(issue) {
+    const label = `${issue.date || "日期未填"} · ${KIND_LABELS[issue.kind] || "记录"}`;
+    const reason = issue.code === "unmatchedLeave"
+      ? `有 ${formatDuration(issue.missingMinutes)} 未匹配到当时有效的加班批次。先核对调休日期和工时，再补对应的入账明细；不要重复补记调休。`
+      : explanations[issue.code];
+    const li = element("li");
+    li.append(element("strong", "", label), element("p", "", reason));
+    {
+      const btn = element("button", "hours-edit", "打开记录核对");
+      btn.type = "button";
+      btn.addEventListener("click", () => { startEdit(issue.id); });
+      li.append(btn);
+    }
+    return li;
+  }
   let calculated;
   function renderBalance() {
     calculated = lotEstimate(stateRows);
     const v = calculated;
     actualBalanceValue.textContent = !v.lots.length && !v.complete ? "资料待补" : formatDuration(v.available);
-    plannedBalanceValue.textContent = !v.lots.length && !v.complete ? "资料待补" : formatDuration(v.soon);
+    plannedBalanceValue.textContent = !v.complete ? "资料待补" : formatDuration(v.soon);
     expirySummary.textContent = [
       v.unknown ? `尚不能核对入账的记录：${formatDuration(v.unknown)}` : "",
       v.unmatched ? `尚无法匹配批次的已发生调休：${formatDuration(v.unmatched)}` : "",
@@ -393,6 +427,8 @@ export function mountHours(root, rows, onSave) {
     expiryList.replaceChildren(...v.lots.filter(l=>l.remaining && l.state!=="可用" && l.state!=="已到期").map(l=>
       element("li", "", `${l.expiry}${l.explicit?"（公司）":"（暂算）"} · ${formatDuration(l.remaining)} · ${l.state}（${l.reminderOn} 起提醒）`)));
     expiryList.hidden = !expiryList.childElementCount;
+    reviewBox.hidden = v.complete;
+    reviewList.replaceChildren(...v.issues.map(reviewItem));
   }
 
   function renderMonthOptions() {
@@ -528,8 +564,11 @@ export function mountHours(root, rows, onSave) {
   }
 
   function refreshControls() {
-    creditField.hidden = expiryField.hidden = kindSelect.value === "leave";
-    creditInput.disabled = expiryInput.disabled = saving || kindSelect.value === "leave";
+    creditField.hidden = expiryField.hidden = kindSelect.value !== "overtime";
+    creditInput.disabled = expiryInput.disabled = saving || kindSelect.value !== "overtime";
+    const replacedOption = [...claimSelect.options].find(option => option.value==="已由明细替代");
+    replacedOption.hidden = replacedOption.disabled = kindSelect.value !== "opening";
+    if (replacedOption.disabled && claimSelect.value===replacedOption.value) claimSelect.value="未标注";
     submitButton.disabled = saving || editConflict;
     submitButton.textContent = saving ? "保存中…" : "保存";
     cancelButton.disabled = saving;
@@ -615,7 +654,7 @@ export function mountHours(root, rows, onSave) {
     plannedRadio.checked = Boolean(row.planned);
     claimSelect.value = CLAIM_VALUES.includes(row.claim)
       ? row.claim
-      : "未标注";
+      : row.claim==="未登记" ? "未申报" : "未标注";
     noteInput.value = typeof row.note === "string" ? row.note : "";
     creditInput.value = row.creditedOn ?? "";
     expiryInput.value = row.expiresOn ?? "";
@@ -650,14 +689,14 @@ export function mountHours(root, rows, onSave) {
     const kind = kindSelect.value;
     const claim = claimSelect.value;
     const hoursText = hoursInput.value.trim();
-    const creditedOn = kind === "leave" ? "" : creditInput.value;
-    const expiresOn = kind === "leave" ? "" : expiryInput.value;
+    const creditedOn = kind === "overtime" ? creditInput.value : "";
+    const expiresOn = kind === "overtime" ? expiryInput.value : "";
     if ((creditedOn && (!isValidDate(creditedOn) || (date && creditedOn < date))) ||
         (expiresOn && (!isValidDate(expiresOn) || (creditedOn && expiresOn < creditedOn)))) {
       return {error:"请核对日期：入账不得早于记录日，到期不得早于入账。"};
     }
     if ((creditedOn || expiresOn) && plannedRadio.checked) return {error:"计划记录不能填实际入账或公司到期日。"};
-    if ((creditedOn || expiresOn) && kind==="overtime" && claim==="未申报") return {error:"未申报记录不能填实际入账或公司到期日。"};
+    if ((creditedOn || expiresOn) && kind==="overtime" && ["未申报","待到账"].includes(claim)) return {error:"未申报或待到账记录不能填实际入账或公司到期日。"};
 
     if (!KIND_VALUES.includes(kind)) {
       return { error: "请选择有效的工时种类。" };
@@ -668,7 +707,7 @@ export function mountHours(root, rows, onSave) {
     if (!date && kind !== "opening") {
       return { error: "请选择日期；只有期初可以保留未知日期。" };
     }
-    if (!CLAIM_VALUES.includes(claim)) {
+    if (!CLAIM_VALUES.includes(claim) || (claim==="已由明细替代" && kind!=="opening")) {
       return { error: "请选择有效的申报状态。" };
     }
     if (!hoursText) {

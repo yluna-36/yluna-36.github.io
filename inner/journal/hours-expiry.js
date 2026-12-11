@@ -23,15 +23,19 @@ export const remindOn = expiry => shiftMonths(expiry, -2);
 const quantity = row => Number.isSafeInteger(row.minutes) && row.minutes>0 ? row.minutes : 0;
 export const rowKey = row => `${typeof row.id}:${String(row.id)}`;
 export function lotEstimate(rows, today = workDate()) {
-  const byRow = new Map(), lots = [], leaves = [];
+  const byRow = new Map(), lots = [], leaves = [], issues = [];
+  const report = (row, code, missingMinutes = 0) => issues.push({id:row.id, date:valid(row.date)?row.date:"", kind:row.kind, code, missingMinutes});
   let unknown = 0, pending = 0, unmatched=0, planned = 0;
   for (const row of rows) {
     const m=quantity(row);
-    if (!m) continue;
     if (row.kind==="leave") {
       if (row.planned) planned+=m;
-      else if (!valid(row.date)) unmatched+=m;
-      else if (row.date<=today) leaves.push(row);
+      else if (valid(row.date) && row.date>today) continue;
+      else if (!m || !valid(row.date)) {
+        if (!m) report(row,"leaveMinutes");
+        if (!valid(row.date)) report(row,"leaveDate");
+        unmatched+=m;
+      } else leaves.push(row);
       continue;
     }
     if (row.kind!=="opening" && row.kind!=="overtime") continue;
@@ -40,10 +44,25 @@ export function lotEstimate(rows, today = workDate()) {
     const expiry=explicit||sixMonths(credit);
     let state="";
     if (row.planned) state="计划，不计余额";
-    else if (row.kind==="overtime" && row.claim==="未申报") {state="未申报，不计余额"; pending+=m;}
-    else if (!credit || (valid(row.date) && credit<row.date) || expiry<credit) {
-      state=credit?"日期冲突，待核对":explicit?"缺入账日，待核对":"无入账日，待核对"; unknown+=m;
-    } else if (credit>today) {state="尚未到账，不计余额"; pending+=m;}
+    else if (row.kind==="overtime" && ["未申报","未登记","待到账"].includes(row.claim)) {
+      state=row.claim==="待到账"?"待到账，不计余额":"未申报，不计余额"; pending+=m;
+      if (row.creditedOn || row.expiresOn) report(row,"pendingConflict");
+    } else if (row.kind==="opening") {
+      state="期初汇总，不能分配到期日";
+      if (row.minutes!==0 && row.claim!=="已由明细替代") {report(row,"openingSnapshot"); unknown+=m;}
+    } else if (credit>today || (valid(row.date) && row.date>today)) {
+      state="尚未到账，不计余额"; pending+=m;
+    } else {
+      if (!m) report(row,"creditMinutes");
+      if (!valid(row.date)) report(row,"workDate");
+      if (!credit) report(row,row.creditedOn?"invalidCreditDate":"missingCreditDate");
+      else if (valid(row.date) && credit<row.date) report(row,"creditBeforeWork");
+      if (row.expiresOn && !explicit) report(row,"invalidExpiry");
+      if (credit && explicit && explicit<credit) report(row,"expiryBeforeCredit");
+      if (!m || !valid(row.date) || !credit || credit<row.date || (row.expiresOn && !explicit) || expiry<credit) {
+        state="资料待核对"; unknown+=m;
+      }
+    }
     const l = {credit, expiry, explicit:Boolean(explicit), original:m, remaining:m, reminderOn:remindOn(expiry), state, key:rowKey(row), id:row.id};
     byRow.set(l.key,l);
     if (!state) lots.push(l);
@@ -59,6 +78,7 @@ export function lotEstimate(rows, today = workDate()) {
       if(!remaining) break;
     }
     unmatched+=remaining;
+    if (remaining) report(r,"unmatchedLeave",remaining);
   }
   let available=0, soon=0, expired=0;
   for(const l of lots){
@@ -71,6 +91,6 @@ export function lotEstimate(rows, today = workDate()) {
       else l.state="可用";
     }
   }
-  return {byRow,lots,available,soon,expired,unknown,pending,unmatched,planned,complete:unknown===0&&unmatched===0};
+  return {byRow,lots,available,soon,expired,unknown,pending,unmatched,planned,issues,complete:issues.length===0};
 }
 
