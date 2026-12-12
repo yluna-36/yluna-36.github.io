@@ -160,24 +160,96 @@
       status.textContent = messages[error.code] || (error.retryAfterMs ? '稍微等一会儿，再来聊吧。' : '暂时连接不上，等网络恢复后再试。');
     } finally { busy = false; input.readOnly = false; updateButton(); }
   }
+  // Keep empty until a visitor-capable backend passes end-to-end acceptance.
+  const INTRO_API = '';
+  async function introTransport(path, payload, session) {
+    if (!INTRO_API || !['/guest/start','/guest/chat','/guest/withdraw'].includes(path)) throw new Error('intro_unavailable');
+    const headers = { 'Content-Type': 'application/json' };
+    if (session) headers.Authorization = 'Bearer ' + session;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      const result = await fetch(INTRO_API + path, {
+        method: 'POST', mode: 'cors', credentials: 'omit', cache: 'no-store',
+        redirect: 'error', referrerPolicy: 'no-referrer', headers,
+        body: JSON.stringify(payload), signal: controller.signal
+      });
+      if (!result.ok) throw new Error('intro_failed');
+      const data = await result.json();
+      if (path === '/guest/withdraw' && data.withdrawn !== true) throw new Error('withdraw_unconfirmed');
+      return data;
+    } finally { clearTimeout(timer); }
+  }
+  function mountNoaInlineIntro(panel, transport, ready) {
+    const switcher=document.createElement('div');
+    switcher.style.cssText='padding:.35rem 1rem;flex-shrink:0';
+    const toggle=document.createElement('button');
+    toggle.type='button';toggle.className='noa-chat-clear noa-intro-toggle';
+    toggle.setAttribute('aria-pressed','false');toggle.style.minHeight='44px';toggle.textContent='切换到「恋爱先聊聊」';
+    switcher.append(toggle);panel.querySelector('header').after(switcher);
+    const normal=[...panel.querySelectorAll('.noa-chat-log,.noa-chat-topics,.noa-chat-status,.noa-chat-form,.noa-chat-extras')];
+    const view=document.createElement('section');
+    view.className='noa-inline-intro';view.hidden=true;
+    view.style.cssText='padding:.5rem 1rem;overflow:auto;min-height:0;flex:1';
+    view.innerHTML=`<h3>诺亚 · 恋爱先聊聊</h3>
+      <p>我是 AI 助手，不是站长本人。我只会根据站长允许分享的介绍回答。你可以随时跳过或退出。开始后，消息会交给模型生成回复；未经你同意，不会把对话发给站长。</p>
+      <form data-guest-start><label>邀请码 <input name="code" type="password" required autocomplete="off" maxlength="100"></label>
+      <label><input name="adult" type="checkbox" required> 我已满 18 岁</label>
+      <label><input name="consent" type="checkbox" required> 我了解这是 AI，同意开始聊天</label>
+      <button type="submit">开始和诺亚聊</button></form>
+      <div role="log" aria-live="polite" data-guest-log></div>
+      <form data-guest-chat hidden><label>发给诺亚 <textarea name="message" rows="2" required maxlength="560"></textarea></label><button type="submit">发送</button></form>
+      <button type="button" data-guest-exit hidden>结束并撤回对话</button>
+      <p role="status" aria-live="polite" data-guest-status></p>`;
+    panel.append(view);
+    const start=view.querySelector('[data-guest-start]'),chat=view.querySelector('[data-guest-chat]');
+    const quit=view.querySelector('[data-guest-exit]'),log=view.querySelector('[data-guest-log]'),status=view.querySelector('[data-guest-status]');
+    let session='',busy=false;
+    const say=t=>{status.textContent=t;};
+    function append(who,value){const p=document.createElement('p');p.textContent=who+'：'+value;log.append(p);}
+    const render=()=>{start.hidden=!!session;chat.hidden=!session;quit.hidden=!session;};
+    const setBusy=value=>{busy=value;for(const b of view.querySelectorAll('button'))b.disabled=value;};
+    const normalBeforeSwitch=new Map();
+    toggle.onclick=()=>{const active=view.hidden;view.hidden=!active;toggle.setAttribute('aria-pressed',String(active));toggle.textContent=active?'切回日常聊天':'切换到「恋爱先聊聊」';
+      for(const e of normal){
+        if(active){normalBeforeSwitch.set(e,{hidden:e.hidden,display:e.style.getPropertyValue('display'),priority:e.style.getPropertyPriority('display')});e.hidden=true;e.style.setProperty('display','none','important');}
+        else {const previous=normalBeforeSwitch.get(e);if(!previous)continue;e.hidden=previous.hidden;if(previous.display)e.style.setProperty('display',previous.display,previous.priority);else e.style.removeProperty('display');}
+      }
+      if(!active)normalBeforeSwitch.clear();
+      if(active)for(const a of panel.querySelectorAll('audio'))a.pause();
+      if (ready) render();
+    };
+    start.onsubmit=async e=>{
+      e.preventDefault();if(busy||session)return;
+      if(!start.elements.adult.checked||!start.elements.consent.checked||!start.elements.code.value.trim()){say('请先输入邀请码，并确认同意。');return;}
+      setBusy(true);
+      try{const r=await transport('/guest/start',{code:start.elements.code.value.trim(),adult:true,agreedToChat:true});if(!r?.session)throw Error();
+        session=r.session;start.reset();log.replaceChildren();append('诺亚','你好。你想先了解站长，还是先说说你想怎样认识一个人？');say('');render();}
+      catch{say('暂时无法开始。请检查邀请码，或稍后再试。');}
+      finally{setBusy(false);}
+    };
+    chat.onsubmit=async e=>{
+      e.preventDefault();const msg=chat.elements.message.value.trim();if(busy||!session||!msg)return;
+      setBusy(true);
+      try{const r=await transport('/guest/chat',{message:msg},session);if(!r?.reply)throw Error();append('你',msg);append('诺亚',r.reply);chat.reset();say('');}
+      catch{say('这条消息没能送达。可以稍后重试。');}
+      finally{setBusy(false);}
+    };
+    quit.onclick=async()=>{if(busy||!session)return;setBusy(true);
+      try{await transport('/guest/withdraw',{},session);session='';log.replaceChildren();chat.reset();render();say('已结束并撤回本轮对话。');}
+      catch{say('还没收到撤回确认，请再试一次。');}finally{setBusy(false);}
+    };
+    if (!ready) {
+      start.hidden=true;
+      start.remove();
+      say('这个模式还没接通访客服务，当前不会发送任何内容。');
+    } else render();
+    return {view,toggle};
+  }
   function make() {
     panel = document.createElement('section'); panel.className = 'noa-chat'; panel.hidden = true;
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', '和诺亚聊聊');
     panel.innerHTML = `<header class="noa-chat-header"><div><strong>诺亚 <span>✦</span></strong><small>生盐诺亚 · 里站书记 · 非官方 AI</small></div><button type="button" class="noa-chat-close" aria-label="关闭聊天">×</button></header><div class="noa-chat-log" role="log" aria-live="polite" aria-label="聊天记录"></div><div class="noa-chat-topics" aria-label="聊天话题"><button type="button" data-topic="介绍一下这个网站的主人吧。">介绍站长</button><button type="button" data-topic="你了解这个网页吗？带我逛逛吧。">带我逛逛</button><button type="button" data-topic="诺亚，你和优香平时是怎么相处的？">聊聊诺亚</button></div><p class="noa-chat-status" role="status"></p><form class="noa-chat-form"><label for="noa-chat-input">想和我说点什么？</label><textarea id="noa-chat-input" rows="2" maxlength="1200" placeholder="老师，今天想聊些什么？"></textarea><div class="noa-chat-actions"><button type="button" class="noa-chat-clear">清空对话</button><button type="submit" class="noa-chat-send">发送</button></div></form><div class="noa-chat-extras" tabindex="0" role="region" aria-label="语音示例与使用说明"><details class="noa-voice-sample"><summary>试听诺亚的声音 · AI 合成</summary><audio controls preload="none" src="/media/noa-voice-sample.wav" aria-label="诺亚语音示例"></audio><small>固定示例，可反复试听。聊天语音需点击生成：全站每天 10 次，每人 2 次，每次最多 60 字。</small></details><p class="noa-chat-note">文字每天 10 次，间隔 15 秒。AI 会收到消息及最近两轮对话，请勿填写隐私；本页对话在刷新或清空后重置。</p></div>`;
-    const switcher = document.createElement('div');
-    switcher.style.cssText = 'padding:.35rem 1rem;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .6rem;flex-shrink:0';
-    const introLink = document.createElement('a');
-    introLink.className = 'noa-intro-sites-link';
-    introLink.href = 'https://noa-intro-private-preview.yluna2.chatgpt.site';
-    introLink.target = '_blank';
-    introLink.rel = 'noopener noreferrer';
-    introLink.textContent = '打开「恋爱先聊聊」';
-    introLink.style.cssText = 'min-height:44px;display:inline-flex;align-items:center;padding:0 .65rem;border-radius:9px;background:#ede9f7;color:#51447a;font-size:.875rem;text-decoration:none';
-    const introNote = document.createElement('small');
-    introNote.textContent = '私有模拟预览 · 使用 ChatGPT 账号';
-    introNote.style.cssText = 'color:#60567b;font-size:.875rem';
-    switcher.append(introLink, introNote);
-    panel.querySelector('header').after(switcher);
     document.body.appendChild(panel);
     input = panel.querySelector('textarea'); log = panel.querySelector('.noa-chat-log');
     status = panel.querySelector('.noa-chat-status'); send = panel.querySelector('.noa-chat-send');
@@ -194,6 +266,7 @@
       if (!topic || busy) return;
       input.value = topic; updateButton(); input.focus({ preventScroll: true });
     });
+    mountNoaInlineIntro(panel, introTransport, Boolean(INTRO_API));
     input.addEventListener('input', updateButton);
     input.addEventListener('keydown', event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.isComposing) submit(event); });
     panel.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); close(); } });
