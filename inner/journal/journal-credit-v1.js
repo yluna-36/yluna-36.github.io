@@ -96,6 +96,27 @@ function draw(){
     mountAssistant($('assistant'),section,names[section],()=>journalRecords(section,latest.data));
   }
   if(section==='hours'){
+    const exportButton=el('button','导出工时记录');
+    exportButton.type='button';
+    exportButton.onclick=async()=>{
+      if(!token||$('inside').hidden||!vault)return;
+      exportButton.disabled=true;
+      try{
+        const snapshot=await vault.read();
+        if(!token||$('inside').hidden||!Array.isArray(snapshot?.data?.hours))throw Error('请先解锁并核对工时记录。');
+        const rows=snapshot.data.hours;
+        if(!rows.length){report('原账没有工时记录，未导出空文件。');return;}
+        const blob=new Blob([JSON.stringify({format:'yluna-hours-v1',rows})],{type:'application/json'});
+        const download=document.createElement('a');
+        const url=URL.createObjectURL(blob);
+        download.href=url;download.download='加班与调休-仅工时.json';
+        document.body.append(download);download.click();download.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),30000);
+        report('已导出 '+rows.length+' 笔工时到本机。请只导入本人私有台账，不要将该文件上传到聊天。');
+      }catch(e){report('工时导出失败。请重新打开原账再试。');}
+      finally{exportButton.disabled=false;}
+    };
+    nav.append(exportButton);
     let displayed=latest.data.hours, pending=null;
     const update=mountHours(root,structuredClone(displayed),async rows=>{
       pending=rows;
