@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>零点捉迷藏 · 睡衣篇 | YLUNA 项目实验室</title>
+<meta name="description" content="一部 32 秒的《蔚蓝档案》同人短片。用小雪和诺亚的 3D 小人演一场跨年夜的捉迷藏，拖动镜头，看看礼盒后面发生了什么。">
+<link rel="stylesheet" href="../index.css">
+<link rel="stylesheet" href="./night.css">
+<script type="module" src="./player.js"></script>
+</head>
+<body>
+<main>
+<nav class="trail" aria-label="当前位置"><a href="../../">项目实验室</a><span>/</span><a href="../">综合尝试</a><span>/</span><a href="../#web">网站与视觉</a></nav>
+<header>
+ <div class="meta"><span class="label">实验 22</span><span class="tiny-star" aria-hidden="true">✦</span><time datetime="2026-12-24">2026.12.24</time></div>
+ <div class="heading"><h1>零点捉迷藏<span>睡衣篇</span></h1>
+ <div class="switch" role="group" aria-label="播放方式">
+  <button id="film" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9l5 3-5 3Z"/></svg>原片</button>
+  <button id="realtime" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5Z M3 7l9 5 9-5 M12 12v10"/></svg>实时 3D</button>
+ </div></div>
+</header>
+<div class="layout">
+ <section id="player" aria-label="零点捉迷藏播放器">
+  <div class="stage" id="stage">
+   <video id="video" width="1440" height="1080" preload="none" controls playsinline muted poster="./cover.webp" aria-label="小雪与诺亚的无声动画" hidden></video>
+   <div id="mount" hidden></div>
+   <button id="poster" aria-label="播放无声短片，时长 32 秒"><img src="./cover.webp" width="1200" height="900" fetchpriority="high" alt="小雪穿着黄色兔耳睡衣，和拿着记录本的诺亚在雪夜看烟花"><span class="play"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7Z"/></svg></span><span class="duration">00:32</span></button>
+   <div id="loading" role="status" hidden><span id="message">正在准备舞台…</span><progress aria-label="载入角色模型" id="progress" max="1"></progress><button id="back">返回原片</button></div>
+  </div>
+  <div id="tools" hidden>
+   <div class="transport">
+    <button id="play" aria-label="播放">播放</button><input id="seek" type="range" aria-label="时间轴" min="0" max="959" step="1" value="0"><output id="time">00:00</output><button id="speed" aria-label="切换速度">1×</button>
+   </div>
+   <div class="tools"><button id="left" aria-label="向左转动视角">左转</button><button id="right" aria-label="向右转动视角">右转</button><button id="reset">视角复位</button><button id="captions" aria-pressed="true">字幕开</button></div>
+  </div>
+  <div class="foot"><span id="tip">无声短片　·　1440 × 1080　·　30 帧/秒</span><a href="./midnight.mp4" download="零点捉迷藏-睡衣篇.mp4">下载原片 <small>46 MB</small> ↓</a></div>
+ </section>
+ <aside>
+  <p class="overline">小雪 <span>×</span> 诺亚</p>
+  <p class="lead">“再撑十几秒……<br>就能跑到明年啦！”</p>
+  <p>跨年夜，小雪溜出了反省室。诺亚带着记录本追到天台，眼前只剩一个大礼盒。</p>
+  <h2>跳到这一幕</h2>
+  <div id="cues">
+   <button data-frame="0"><time>00:00</time>最后一局<span>↗</span></button>
+   <button data-frame="215"><time>00:07</time>走廊追逐<span>↗</span></button>
+   <button data-frame="453"><time>00:15</time>躲到礼盒后<span>↗</span></button>
+   <button data-frame="750"><time>00:25</time>零点钟声<span>↗</span></button>
+  </div>
+  <p class="hint"><button id="peek">换个角度看 ↗</button> 在实时 3D 里停在第 19 秒，左右拖动画面，看看小雪是怎么露馅的。</p>
+ </aside>
+</div>
+<article class="journal">
+ <div class="paper"><span class="label">实验手记</span><h2>小雪藏好了，光环怎么办？</h2></div>
+ <div class="prose">
+  <p>看完一段 AI 动画，我想试试，只用代码能不能把那种横向跟拍的感觉做出来。音乐先放一边。我想看小雪在前面跑，诺亚在后面追，镜头一路从反省室跟到天台。</p>
+  <p>第一版用的是一张冬装合照。后来我想到，游戏里本来就有一套会走、会笑的小人。换上睡衣版的模型后，有个动作正合适。小雪转完圈，闭着眼睛把两只手举起来。我把它留给了零点的烟花。</p>
+  <p>最费心的是那个礼盒。试拍时，盒子把小雪连同光环一起挡住了。诺亚说“光环露出来了哦”，画面里却什么也没有。后来我让小雪先藏好，等了一拍，再让那圈粉色慢慢浮起来。</p>
+  <p>用 Three.js 把场景搭起来以后，同一段动作可以看两遍。第一遍跟着镜头走，第二遍自己把镜头转过去。小雪到底藏没藏好，就看你站在哪儿了。</p>
+ </div>
+</article>
+<footer><p>《蔚蓝档案》非官方同人短片。故事取材于“秘密的午夜派对”活动，分镜与对白为本片改编。角色与模型权利归原权利人所有。</p>
+<div class="next"><a href="../#web">← 返回网站与视觉</a><a href="../intro/">另一个实验 · 3D 开屏 ↗</a></div></footer>
+</main>
+</body></html>
