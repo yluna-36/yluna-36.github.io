@@ -20,16 +20,16 @@ blockquote{margin:1rem 0;padding:.6rem .9rem;border-left:2px solid var(--accent)
 .action{background:var(--accent);color:#171126;text-decoration:none}button{cursor:pointer;background:transparent;color:var(--ink);border:1px solid var(--line)}
 small{color:var(--muted)}
 article + article{margin-top:1.1rem}
-:is(#intro,#noa-xiexie){display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:1.35rem;align-items:center;scroll-margin-top:1.1rem}
-:is(#intro,#noa-xiexie) .eyebrow{letter-spacing:.1em}
-:is(#intro,#noa-xiexie) h2{margin-top:.35rem}
-:is(#intro,#noa-xiexie) .demo-shot{margin:0;display:block;overflow:hidden;border-radius:.65rem;aspect-ratio:1.24;background:#192d54}
-:is(#intro,#noa-xiexie) .demo-shot img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .45s}
-:is(#intro,#noa-xiexie) .rec{display:inline-flex;min-height:44px;align-items:center;text-underline-offset:4px;padding:0 .1rem}
-:is(#intro,#noa-xiexie) .actions{margin-bottom:0;align-items:center;gap:.9rem}
-:is(#intro,#noa-xiexie):target{border-color:#9280bc}
-@media(hover:hover) and (prefers-reduced-motion:no-preference){:is(#intro,#noa-xiexie) .demo-shot:hover img{transform:scale(1.035)}}
-@media(max-width:665px){:is(#intro,#noa-xiexie){grid-template-columns:1fr;gap:.85rem}:is(#intro,#noa-xiexie) .demo-shot{grid-row:1;aspect-ratio:16/8.1}:is(#intro,#noa-xiexie) .actions{gap:.72rem}}
+:is(#intro,#noa-xiexie,#noa-pet){display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:1.35rem;align-items:center;scroll-margin-top:1.1rem}
+:is(#intro,#noa-xiexie,#noa-pet) .eyebrow{letter-spacing:.1em}
+:is(#intro,#noa-xiexie,#noa-pet) h2{margin-top:.35rem}
+:is(#intro,#noa-xiexie,#noa-pet) .demo-shot{margin:0;display:block;overflow:hidden;border-radius:.65rem;aspect-ratio:1.24;background:#192d54}
+:is(#intro,#noa-xiexie,#noa-pet) .demo-shot img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .45s}
+:is(#intro,#noa-xiexie,#noa-pet) .rec{display:inline-flex;min-height:44px;align-items:center;text-underline-offset:4px;padding:0 .1rem}
+:is(#intro,#noa-xiexie,#noa-pet) .actions{margin-bottom:0;align-items:center;gap:.9rem}
+:is(#intro,#noa-xiexie,#noa-pet):target{border-color:#9280bc}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){:is(#intro,#noa-xiexie,#noa-pet) .demo-shot:hover img{transform:scale(1.035)}}
+@media(max-width:665px){:is(#intro,#noa-xiexie,#noa-pet){grid-template-columns:1fr;gap:.85rem}:is(#intro,#noa-xiexie,#noa-pet) .demo-shot{grid-row:1;aspect-ratio:16/8.1}:is(#intro,#noa-xiexie,#noa-pet) .actions{gap:.72rem}}
 #noa-xiexie .demo-shot{aspect-ratio:1916/1080}
 </style>
 <link rel="stylesheet" href="./theater.css">
@@ -42,6 +42,15 @@ article + article{margin-top:1.1rem}
 <h2 id="attempt-library-title">综合尝试</h2>
 <p>把我做过的网站、小工具和连接实验放进同一个尝试库。按方向浏览，每件事都有一个子页，会说明做到了哪一步。</p>
 <div class="actions"><a class="action" href="/inner/lab/attempts/">打开综合尝试 ↗</a><a class="rec" href="#theater">动画选片 ↘</a></div>
+</article>
+<article id="noa-pet" aria-labelledby="noa-pet-title">
+<div>
+<span class="eyebrow">网站与视觉 · 互动桌宠</span>
+<h2 id="noa-pet-title">诺亚的书桌</h2>
+<p>放学了，诺亚还在窗边写笔记。点点她打个招呼，或者拖着她在桌上跑一圈。</p>
+<div class="actions"><a class="action" href="/inner/lab/attempts/noa-pet/">和诺亚互动 ↗</a></div>
+</div>
+<a class="demo-shot" href="/inner/lab/attempts/noa-pet/" aria-label="打开诺亚的书桌" tabindex="-1"><img src="/inner/lab/attempts/noa-pet/cover.webp" alt="傍晚的窗前，诺亚站在书桌上记笔记" width="768" height="480" decoding="async"></a>
 </article>
 <article id="noa-xiexie" aria-labelledby="noa-xiexie-title">
 <div>
