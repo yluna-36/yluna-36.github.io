@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>按下夏天 · 茶话会泳装篇 | YLUNA 项目实验室</title>
+<meta name="description" content="和未花、渚、圣娅去海边度假。观看 72 秒的《蔚蓝档案》同人短片，也可以在实时 3D 里换个机位，拍下三人的夏天。">
+<link rel="icon" href="/images/logo-icon.png">
+<link rel="stylesheet" href="../index.css">
+<link rel="stylesheet" href="./summer.css">
+<script type="module" src="./player.js"></script>
+</head>
+<body>
+<main>
+<nav class="trail" aria-label="当前位置"><a href="../../">项目实验室</a><span>/</span><a href="../">综合尝试</a><span>/</span><a href="../#web">网站与视觉</a></nav>
+<header>
+ <div class="meta"><span class="label">实验 23</span><span class="tiny-star" aria-hidden="true">✦</span><time datetime="2026-12-25">2026.12.25</time></div>
+ <div class="heading"><h1>按下夏天<span>茶话会泳装篇</span></h1>
+ <div class="switch" role="group" aria-label="播放方式">
+  <button id="film" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9l5 3-5 3Z"/></svg>原片</button>
+  <button id="realtime" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5Z M3 7l9 5 9-5 M12 12v10"/></svg>实时 3D</button>
+ </div></div>
+</header>
+<div class="layout">
+ <section id="player" aria-label="按下夏天播放器">
+  <div class="stage" id="stage">
+   <video id="video" width="1440" height="1080" preload="none" controls playsinline muted poster="./cover.webp" aria-label="茶话会三人的无声动画" hidden></video>
+   <div id="mount" hidden></div>
+   <button id="poster" aria-label="播放无声短片，时长 72 秒"><img src="./cover.webp" width="1200" height="900" fetchpriority="high" alt="未花、渚和圣娅在海边的遮阳伞下喝下午茶"><span class="play"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7Z"/></svg></span><span class="duration">01:12</span></button>
+   <div id="loading" role="status" hidden><span id="message">正在布置海滩…</span><progress aria-label="载入角色模型" id="progress" max="1"></progress><button id="back">返回原片</button></div>
+  </div>
+  <div id="tools" hidden>
+   <div class="transport">
+    <button id="play" aria-label="播放">播放</button><input id="seek" type="range" aria-label="时间轴" min="0" max="2159" step="1" value="0"><output id="time">00:00</output><button id="speed" aria-label="切换速度">1×</button>
+   </div>
+   <div class="tools"><button id="reset">视角复位</button><button id="captions" aria-pressed="true">字幕开</button><button id="repeat" aria-pressed="false">分段循环</button><button id="snap">拍照 ↓</button><button id="full">全屏</button></div>
+  </div>
+  <div class="foot"><span id="tip">无声短片　·　1440 × 1080　·　30 帧/秒</span><button id="save">下载原片 <small>102 MB</small> ↓</button></div>
+  <div id="status" role="status" hidden></div>
+ </section>
+ <aside>
+  <p class="overline">未花 <span>×</span> 渚 <span>×</span> 圣娅</p>
+  <p class="lead">“第一项，<br>什么都不做！”</p>
+  <p>为了让渚休一天假，未花连下午的行程都安排好了。可惜她漏算了沙滩上那个红色按钮。</p>
+  <h2>跳到这一幕</h2>
+  <div id="cues">
+   <button data-frame="0"><time>00:00</time>乘风 · 海岸公路<span>↗</span></button>
+   <button data-frame="504"><time>00:16</time>午茶 · 神秘喷泉<span>↗</span></button>
+   <button data-frame="972"><time>00:32</time>开关 · 小渚，别按！<span>↗</span></button>
+   <button data-frame="1692"><time>00:56</time>星夜 · 再待一晚<span>↗</span></button>
+  </div>
+  <p class="hint"><button id="peek">去拍一张合影 ↗</button>停在最后一秒，拖动镜头，点「拍照」保存没有字幕和边框的画面。</p>
+ </aside>
+</div>
+<article class="journal">
+ <div class="paper"><span class="label">实验手记</span><h2>一个按钮，<br>要按几次？</h2></div>
+ <div class="prose">
+  <p>我想把茶话会的三个小人放到海边，看看她们放一天假会是什么样子。打开模型一看，圣娅带了敞篷车和自拍杆，渚连躺椅、遮阳伞和书都备好了。</p>
+  <p>第一遍试拍，车开得挺顺，挡风玻璃白得像块纸板，两个人的脸全挡住了。玻璃调好以后，终于能看见渚在副驾转头，问圣娅下午几点开会。</p>
+  <p>最费工夫的是按按钮。渚弯下腰，手还悬在半空，开关已经自己飞起来了。后来把屈膝、托住盒子、手指落下分开调，再转到侧面看一遍，才让指尖和按钮在同一帧碰到了一起。</p>
+  <p>温泉屋飞走以后，镜头慢了下来。未花低着头，渚摘下墨镜，说她一直都相信未花。背后那股小喷泉还在冒。</p>
+ </div>
+</article>
+<footer><p>《蔚蓝档案》非官方同人短片。取材于<a href="https://bluearchive.jp/news/newsJump/571" rel="noreferrer">「夏空のやくそく」</a>，对白和镜头为本片改编。角色与模型权利归原权利人所有。<a href="./THREE-LICENSE.txt">Three.js 许可</a></p>
+<div class="next"><a href="../#web">← 返回网站与视觉</a><a href="../midnight/">另一部短片 · 零点捉迷藏 ↗</a></div></footer>
+</main>
+</body></html>
