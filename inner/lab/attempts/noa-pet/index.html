@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
-  <title>诺亚的书桌 · YLUNA 项目实验室</title>
-  <meta name="description" content="放学后，陪生盐诺亚在窗边写一会儿笔记。可以拖动她、点播动作，也可以慢放观察每一帧。">
+  <title>放学后的书桌 · 诺亚、亚子与日奈 | YLUNA 项目实验室</title>
+  <meta name="description" content="在窗边陪诺亚写笔记，或让亚子与日奈换上工作服和礼服，点播舞狮敲鼓、钢琴小夜曲等双人小剧场。">
   <link rel="preload" href="dusk.webp" as="image">
-  <link rel="stylesheet" href="desk.css">
-  <script defer src="desk.js"></script>
+  <link rel="stylesheet" href="desk.css?v=duo1">
+  <script defer src="motion.js?v=duo1"></script>
+  <script defer src="desk.js?v=duo1"></script>
 </head>
 <body>
 <main>
@@ -18,8 +19,15 @@
     <button id="notes" aria-haspopup="dialog"><span class="notebook" aria-hidden="true"></span>实验手记</button>
   </nav>
   <header>
-    <h1>诺亚的书桌</h1>
-    <p>轻点诺亚看她挥手，左右拖动带她跑一圈。</p>
+    <div>
+      <h1>放学后的书桌</h1>
+      <p>轻点角色打招呼，左右拖动带她们跑一圈。</p>
+    </div>
+    <div id="cast" role="group" aria-label="选择桌宠">
+      <button data-cast="noa" aria-pressed="true">诺亚</button>
+      <button data-cast="uniform" aria-pressed="false">亚子与日奈<span>工作服</span></button>
+      <button data-cast="evening" aria-pressed="false">亚子与日奈<span>礼服</span></button>
+    </div>
   </header>
   <section id="player" aria-label="桌宠播放器">
     <div id="stage">
@@ -40,14 +48,13 @@
       </select>
     </div>
   </section>
-  <div id="clips" role="group" aria-label="点播动作">
-    <button data-act="idle"><i></i>待机</button>
-    <button data-act="work" aria-pressed="true"><i></i>写笔记</button>
-    <button data-act="wave"><i></i>挥手</button>
-    <button data-act="cheer"><i></i>欢呼</button>
-    <button data-act="run"><i></i>跑步</button>
-    <button data-act="failed"><i></i>沮丧</button>
-  </div>
+  <section id="program" aria-label="动作点播">
+    <div id="modes" role="group" aria-label="点播类型" hidden>
+      <button data-mode="shows" aria-pressed="true">小剧场</button>
+      <button data-mode="daily" aria-pressed="false">日常动作</button>
+    </div>
+    <div id="clips" role="group" aria-label="点播动作"></div>
+  </section>
   <noscript>请启用 JavaScript 来播放桌宠动画。</noscript>
 </main>
 <dialog aria-labelledby="notes-title">
@@ -56,7 +63,10 @@
   <p>一开始，我只想让桌上的诺亚写几笔，停下来想一想。放慢以后才发现，她每动一次笔，后面那缕头发也跟着弯一下。</p>
   <p>我把手、袖口和笔从画面里分出来，补上原来被挡住的发丝。现在手在前面写，头发只跟着头动。</p>
   <p>后来又试着让她翻页，手势总有点别扭。最后我选了现在这版。把「写笔记」调到 0.25 倍速，盯着金色笔帽后面那条线看，就能看到我在意的地方。</p>
-  <footer>生盐诺亚 · 《蔚蓝档案》同人实验<br>桌宠原画帧 192 × 208，主要动作每秒 25 帧。网页版由你点播，独立于桌面上的工作状态。</footer>
+  <h2>两个人的默契</h2>
+  <p>换成亚子和日奈，我想试试怎么让她们「悄悄对视」。一个人先看过去，另一个人过一会儿才回头。那一点点时间差，让她们看起来真的在陪伴彼此。</p>
+  <p>礼服版里，可以从头看完一场无声的《钢琴小夜曲》，也可以单独看亚子翻谱的近景。</p>
+  <footer>生盐诺亚、天雨亚子、空崎日奈 · 《蔚蓝档案》同人实验<br>网页版由你点播，独立于桌面上的工作状态。</footer>
 </dialog>
 </body>
 </html>
