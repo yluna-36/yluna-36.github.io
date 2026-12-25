@@ -1,0 +1,25 @@
+#theater{margin:2.5rem auto 2.2rem;scroll-margin-top:1.25rem}
+.marquee{display:flex;align-items:end;justify-content:space-between;gap:.2rem .9rem;flex-wrap:wrap}
+.marquee>span,#theater>p{color:var(--muted);font-size:.93rem}
+.marquee h2{margin:.2rem 0 0;font-size:1.9rem;letter-spacing:.025em}
+#theater>p{margin:.55rem 0 1.25rem}
+.reels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.reel,.reel+.reel{margin:0;padding:0;overflow:hidden;border-radius:1.05rem;scroll-margin-top:1rem}
+.reel:first-child{grid-column:1/-1;display:grid;grid-template-columns:1.25fr 1fr;align-items:center;background:linear-gradient(130deg,#172635,#1e2b3b)}
+.reel:first-child .caption{display:grid;justify-items:start;padding:1.35rem;gap:1.15rem}
+.reel:first-child h3{font-size:1.62rem}
+.reel:target,.reel:focus-within{border-color:var(--accent)}
+.frame{display:block;position:relative;aspect-ratio:4/3;overflow:hidden;background:#212338}
+.frame img{width:100%;height:100%;object-fit:cover;display:block}
+.watch,.frame time{position:absolute;bottom:.65rem;background:#101226d9;backdrop-filter:blur(8px);color:white;display:grid;place-items:center}
+.watch{left:.7rem;width:2rem;height:2rem;font-size:.78rem;text-indent:.13rem;border-radius:50%;border:1px solid #ffffff75}
+.frame time{right:.7rem;border-radius:.4rem;padding:.2rem .45rem;font:600 .83rem/1.5 ui-monospace,monospace}
+.caption{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.85rem .9rem}
+.caption a{text-decoration:none}.caption .name{color:var(--ink)}
+.caption span{font-size:.82rem;color:var(--muted)}
+.caption h3{margin:.12rem 0 0;font-size:1.06rem;line-height:1.45;text-wrap:balance}
+.stageLink{white-space:nowrap;font-weight:600;font-size:.87rem;min-height:44px;display:flex;align-items:center}
+:is(.reel:hover,.reel:focus-within) .watch{color:#171126;background:var(--accent)}
+.caption a:hover{text-decoration:underline;text-underline-offset:.23rem}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.frame img{transition:transform .35s}.frame:hover img{transform:scale(1.035)}}
+@media(max-width:660px){.reels{grid-template-columns:1fr}.reel:first-child{display:block}.reel:first-child .caption{display:flex;padding:.85rem .9rem;gap:.5rem}.reel:first-child h3{font-size:1.06rem}}

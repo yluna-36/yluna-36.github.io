@@ -20,28 +20,28 @@ blockquote{margin:1rem 0;padding:.6rem .9rem;border-left:2px solid var(--accent)
 .action{background:var(--accent);color:#171126;text-decoration:none}button{cursor:pointer;background:transparent;color:var(--ink);border:1px solid var(--line)}
 small{color:var(--muted)}
 article + article{margin-top:1.1rem}
-:is(#intro,#midnight,#summer,#noa-xiexie){display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:1.35rem;align-items:center;scroll-margin-top:1.1rem}
-:is(#intro,#midnight,#summer,#noa-xiexie) .eyebrow{letter-spacing:.1em}
-:is(#intro,#midnight,#summer,#noa-xiexie) h2{margin-top:.35rem}
-:is(#intro,#midnight,#summer,#noa-xiexie) .demo-shot{margin:0;display:block;overflow:hidden;border-radius:.65rem;aspect-ratio:1.24;background:#192d54}
-:is(#intro,#midnight,#summer,#noa-xiexie) .demo-shot img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .45s}
-:is(#intro,#midnight,#summer,#noa-xiexie) .rec{display:inline-flex;min-height:44px;align-items:center;text-underline-offset:4px;padding:0 .1rem}
-:is(#intro,#midnight,#summer,#noa-xiexie) .actions{margin-bottom:0;align-items:center;gap:.9rem}
-:is(#intro,#midnight,#summer,#noa-xiexie):target{border-color:#9280bc}
-@media(hover:hover) and (prefers-reduced-motion:no-preference){:is(#intro,#midnight,#summer,#noa-xiexie) .demo-shot:hover img{transform:scale(1.035)}}
-@media(max-width:665px){:is(#intro,#midnight,#summer,#noa-xiexie){grid-template-columns:1fr;gap:.85rem}:is(#intro,#midnight,#summer,#noa-xiexie) .demo-shot{grid-row:1;aspect-ratio:16/8.1}:is(#intro,#midnight,#summer,#noa-xiexie) .actions{gap:.72rem}}
-:is(#midnight,#summer) .demo-shot{aspect-ratio:4/3}:is(#midnight,#summer) .demo-shot img{object-position:50% 60%}@media(max-width:665px){:is(#midnight,#summer) .demo-shot{aspect-ratio:16/9}}
+:is(#intro,#noa-xiexie){display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:1.35rem;align-items:center;scroll-margin-top:1.1rem}
+:is(#intro,#noa-xiexie) .eyebrow{letter-spacing:.1em}
+:is(#intro,#noa-xiexie) h2{margin-top:.35rem}
+:is(#intro,#noa-xiexie) .demo-shot{margin:0;display:block;overflow:hidden;border-radius:.65rem;aspect-ratio:1.24;background:#192d54}
+:is(#intro,#noa-xiexie) .demo-shot img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .45s}
+:is(#intro,#noa-xiexie) .rec{display:inline-flex;min-height:44px;align-items:center;text-underline-offset:4px;padding:0 .1rem}
+:is(#intro,#noa-xiexie) .actions{margin-bottom:0;align-items:center;gap:.9rem}
+:is(#intro,#noa-xiexie):target{border-color:#9280bc}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){:is(#intro,#noa-xiexie) .demo-shot:hover img{transform:scale(1.035)}}
+@media(max-width:665px){:is(#intro,#noa-xiexie){grid-template-columns:1fr;gap:.85rem}:is(#intro,#noa-xiexie) .demo-shot{grid-row:1;aspect-ratio:16/8.1}:is(#intro,#noa-xiexie) .actions{gap:.72rem}}
 #noa-xiexie .demo-shot{aspect-ratio:1916/1080}
 </style>
+<link rel="stylesheet" href="./theater.css">
 </head>
 <body>
 <main>
 <a href="/inner/">← 返回里站</a>
-<header><span class="eyebrow">YLUNA / LAB</span><h1>项目实验室</h1><p>这里放我正在试用的小工具和原型。</p></header>
+<header><span class="eyebrow">YLUNA / LAB</span><h1>项目实验室</h1><p>这里放我做的动画、正在试用的小工具和原型。</p></header>
 <article aria-labelledby="attempt-library-title">
 <h2 id="attempt-library-title">综合尝试</h2>
 <p>把我做过的网站、小工具和连接实验放进同一个尝试库。按方向浏览，每件事都有一个子页，会说明做到了哪一步。</p>
-<div class="actions"><a class="action" href="/inner/lab/attempts/">打开综合尝试 ↗</a></div>
+<div class="actions"><a class="action" href="/inner/lab/attempts/">打开综合尝试 ↗</a><a class="rec" href="#theater">动画选片 ↘</a></div>
 </article>
 <article id="noa-xiexie" aria-labelledby="noa-xiexie-title">
 <div>
@@ -52,24 +52,85 @@ article + article{margin-top:1.1rem}
 </div>
 <a class="demo-shot" href="/inner/lab/attempts/noa-xiexie/" aria-label="观看《屑屑》" tabindex="-1"><img src="/inner/lab/attempts/noa-xiexie/cover.webp" alt="诺亚伸手轻碰文件夹上的蓝色小鲸鱼" width="1437" height="810" decoding="async"></a>
 </article>
-<article id="summer" aria-labelledby="summer-title">
-<div>
-<span class="eyebrow">网站与视觉 · 72 秒</span>
-<h2 id="summer-title">按下夏天 · 茶话会泳装篇</h2>
-<p>未花给渚安排了一个什么也不用做的下午。直到沙滩上多了一个红色按钮。</p>
-<div class="actions"><a class="action" href="/inner/lab/attempts/summer/">看短片 ↗</a><a class="rec" href="/inner/lab/attempts/summer/#3d">玩实时 3D</a></div>
+<section id="theater" aria-labelledby="theater-title">
+<div class="marquee">
+ <div><span class="eyebrow">YLUNA / CINEMA</span><h2 id="theater-title">无声小剧场</h2></div>
+ <span>7 部短片　·　5 分 41 秒</span>
 </div>
-<a class="demo-shot" href="/inner/lab/attempts/summer/" aria-label="观看按下夏天" tabindex="-1"><img src="/inner/lab/attempts/summer/cover.webp" alt="海边茶桌旁的未花、渚和圣娅" width="1200" height="900" decoding="async"></a>
+<p>点海报看原片，或进入实时 3D，换个角度看同一幕。</p>
+<div class="reels">
+<article class="reel" id="summer" aria-labelledby="summer-title">
+ <a class="frame" href="/inner/lab/attempts/summer/" aria-label="观看《按下夏天》茶话会泳装篇">
+  <img src="/inner/lab/attempts/summer/cover.webp" width="1200" height="900" alt="海边茶桌旁的未花、渚和圣娅" decoding="async">
+  <span class="watch" aria-hidden="true">▶</span><time datetime="PT72S">01:12</time>
+ </a>
+ <div class="caption">
+  <a class="name" href="/inner/lab/attempts/summer/"><span>茶话会泳装篇</span><h3 id="summer-title">按下夏天</h3></a>
+  <a class="stageLink" href="/inner/lab/attempts/summer/#3d" aria-label="进入《按下夏天》茶话会泳装篇实时 3D">实时 3D ↗</a>
+ </div>
 </article>
-<article id="midnight" aria-labelledby="midnight-title">
-<div>
-<span class="eyebrow">网站与视觉 · 32 秒</span>
-<h2 id="midnight-title">零点捉迷藏 · 睡衣篇</h2>
-<p>小雪想一路跑到明年。诺亚只要抬头看一眼，就知道她藏在哪儿。</p>
-<div class="actions"><a class="action" href="/inner/lab/attempts/midnight/">看短片 ↗</a><a class="rec" href="/inner/lab/attempts/midnight/#3d">玩实时 3D</a></div>
+<article class="reel" id="newyear" aria-labelledby="newyear-title">
+ <a class="frame" href="/inner/lab/attempts/newyear/" aria-label="观看《再许一次愿》便利屋 68 新年篇">
+  <img src="/inner/lab/attempts/newyear/cover.webp" width="1200" height="900" alt="爱露和佳代子穿过新年灯笼街，雪落在和服上" decoding="async">
+  <span class="watch" aria-hidden="true">▶</span><time datetime="PT68S">01:08</time>
+ </a>
+ <div class="caption">
+  <a class="name" href="/inner/lab/attempts/newyear/"><span>便利屋 68 新年篇</span><h3 id="newyear-title">再许一次愿</h3></a>
+  <a class="stageLink" href="/inner/lab/attempts/newyear/#3d" aria-label="进入《再许一次愿》便利屋 68 新年篇实时 3D">实时 3D ↗</a>
+ </div>
+</article>
+<article class="reel" id="opera" aria-labelledby="opera-title">
+ <a class="frame" href="/inner/lab/attempts/opera/" aria-label="观看《社长，镜头还开着！》便利屋 68 礼服篇">
+  <img src="/inner/lab/attempts/opera/cover.webp" width="1200" height="900" alt="舞台帷幕拉开，月亮道具车载着便利屋的成员冲了出来" decoding="async">
+  <span class="watch" aria-hidden="true">▶</span><time datetime="PT60S">01:00</time>
+ </a>
+ <div class="caption">
+  <a class="name" href="/inner/lab/attempts/opera/"><span>便利屋 68 礼服篇</span><h3 id="opera-title">社长，镜头还开着！</h3></a>
+  <a class="stageLink" href="/inner/lab/attempts/opera/#3d" aria-label="进入《社长，镜头还开着！》便利屋 68 礼服篇实时 3D">实时 3D ↗</a>
+ </div>
+</article>
+<article class="reel" id="gala" aria-labelledby="gala-title">
+ <a class="frame" href="/inner/lab/attempts/gala/" aria-label="观看《宴会前五分钟》礼服日奈与亚子">
+  <img src="/inner/lab/attempts/gala/cover.webp" width="1200" height="900" alt="亚子在烛光下停步，日奈坐在三角钢琴旁" decoding="async">
+  <span class="watch" aria-hidden="true">▶</span><time datetime="PT45S">00:45</time>
+ </a>
+ <div class="caption">
+  <a class="name" href="/inner/lab/attempts/gala/"><span>礼服日奈与亚子</span><h3 id="gala-title">宴会前五分钟</h3></a>
+  <a class="stageLink" href="/inner/lab/attempts/gala/#3d" aria-label="进入《宴会前五分钟》礼服日奈与亚子实时 3D">实时 3D ↗</a>
+ </div>
+</article>
+<article class="reel" id="suzhou" aria-labelledby="suzhou-title">
+ <a class="frame" href="/inner/lab/attempts/suzhou/" aria-label="观看《苏州拾星记》纸艺短片">
+  <img src="/inner/lab/attempts/suzhou/cover.webp" width="1200" height="900" alt="秋日入夜，男孩追着花灯跑过苏州的河岸" decoding="async">
+  <span class="watch" aria-hidden="true">▶</span><time datetime="PT32S">00:32</time>
+ </a>
+ <div class="caption">
+  <a class="name" href="/inner/lab/attempts/suzhou/"><span>纸艺短片</span><h3 id="suzhou-title">苏州拾星记</h3></a>
+  <a class="stageLink" href="/inner/lab/attempts/suzhou/#3d" aria-label="进入《苏州拾星记》纸艺短片实时 3D">实时 3D ↗</a>
+ </div>
+</article>
+<article class="reel" id="winter" aria-labelledby="winter-title">
+ <a class="frame" href="/inner/lab/attempts/winter/" aria-label="观看《零点捉迷藏》冬装篇">
+  <img src="/inner/lab/attempts/winter/cover.webp" width="1200" height="900" alt="小雪抱着平板转身，诺亚出现在反省室门口" decoding="async">
+  <span class="watch" aria-hidden="true">▶</span><time datetime="PT32S">00:32</time>
+ </a>
+ <div class="caption">
+  <a class="name" href="/inner/lab/attempts/winter/"><span>冬装篇</span><h3 id="winter-title">零点捉迷藏</h3></a>
+  <a class="stageLink" href="/inner/lab/attempts/winter/#3d" aria-label="进入《零点捉迷藏》冬装篇实时 3D">实时 3D ↗</a>
+ </div>
+</article>
+<article class="reel" id="midnight" aria-labelledby="midnight-title">
+ <a class="frame" href="/inner/lab/attempts/midnight/" aria-label="观看《零点捉迷藏》睡衣篇">
+  <img src="/inner/lab/attempts/midnight/cover.webp" width="1200" height="900" alt="小雪穿着兔耳睡衣举起双手，诺亚拿着记录本" decoding="async">
+  <span class="watch" aria-hidden="true">▶</span><time datetime="PT32S">00:32</time>
+ </a>
+ <div class="caption">
+  <a class="name" href="/inner/lab/attempts/midnight/"><span>睡衣篇</span><h3 id="midnight-title">零点捉迷藏</h3></a>
+  <a class="stageLink" href="/inner/lab/attempts/midnight/#3d" aria-label="进入《零点捉迷藏》睡衣篇实时 3D">实时 3D ↗</a>
+ </div>
+</article>
 </div>
-<a class="demo-shot" href="/inner/lab/attempts/midnight/" aria-label="观看零点捉迷藏" tabindex="-1"><img src="/inner/lab/attempts/midnight/cover.webp" alt="夜空下，小雪穿着黄色兔耳睡衣举起双手，诺亚抱着记录本" width="1200" height="900" decoding="async"></a>
-</article>
+</section>
 <article id="intro" aria-labelledby="intro-title">
 <div>
 <span class="eyebrow">网站与视觉 · 实验中</span>

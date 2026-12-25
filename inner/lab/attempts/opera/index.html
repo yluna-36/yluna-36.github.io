@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>社长，镜头还开着！ · 便利屋 68 礼服篇 | YLUNA 项目实验室</title>
+<meta name="description" content="老师在歌剧院试拍，爱露主动当起了向导。后台的春香摸到一只不该拉的拉环。">
+<link rel="icon" href="/images/logo-icon.png">
+<link rel="stylesheet" href="../index.css">
+<link rel="stylesheet" href="../cinema/player.css">
+<script type="module" src="../cinema/player.js"></script>
+</head>
+<body id="opera" style="--lilac:#ffb8c7;--peach:#ffe19c;--tint:#56233b">
+<main>
+<nav class="trail" aria-label="当前位置"><a href="../../">项目实验室</a><span>/</span><a href="../">综合尝试</a><span>/</span><a href="../../#theater">全部动画</a></nav>
+<header>
+ <div class="meta"><span class="label">实验 28</span><span class="tiny-star" aria-hidden="true">✦</span><time datetime="2026-12-25">2026.12.25</time></div>
+ <div class="heading"><h1>社长，镜头还开着！<span>便利屋 68 礼服篇</span></h1>
+ <div class="switch" role="group" aria-label="播放方式">
+  <button id="film" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9l5 3-5 3Z"/></svg>原片</button>
+  <button id="realtime" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5Z M3 7l9 5 9-5 M12 12v10"/></svg>实时 3D</button>
+ </div></div>
+</header>
+<div class="layout">
+ <section id="player" data-engine="engine" data-bytes="11601580" aria-label="社长，镜头还开着！播放器">
+  <div class="stage" id="stage">
+   <video id="video" width="1440" height="1080" preload="none" controls playsinline muted poster="./cover.webp" aria-label="社长，镜头还开着！ · 无声动画" hidden></video>
+   <div id="mount" hidden></div>
+   <button id="poster" aria-label="播放无声短片，时长 60 秒"><img src="./cover.webp" width="1200" height="900" fetchpriority="high" alt="舞台帷幕拉开，月亮道具车载着便利屋的成员冲了出来"><span class="play"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7Z"/></svg></span><span class="duration">01:00</span></button>
+   <div id="loading" role="status" hidden><span id="message">正在布置舞台…</span><progress aria-label="载入舞台和角色" id="progress" max="1"></progress><button id="back">返回原片</button></div>
+  </div>
+  <div id="tools" hidden>
+   <div class="transport">
+    <button id="play" aria-label="播放">播放</button><input id="seek" type="range" aria-label="时间轴" min="0" max="1799" step="1" value="0"><output id="time">00:00</output><button id="speed" aria-label="切换速度">1×</button>
+   </div>
+   <div class="tools"><button id="reset">视角复位</button><button id="captions" aria-pressed="true">字幕开</button><button id="repeat" aria-pressed="false">分段循环</button><button id="snap">拍照 ↓</button><button id="full">全屏</button></div>
+  </div>
+  <div class="foot"><span id="tip">无声短片　·　1440 × 1080　·　30 帧/秒</span><a id="save" download="社长，镜头还开着！·便利屋 68 礼服篇.mp4" href="./opera.mp4">下载原片 <small>84 MB</small> ↓</a></div>
+  <div id="status" role="status" hidden></div>
+ </section>
+ <aside>
+  <p class="overline">爱露　×　睦月　×　佳代子　×　春香</p>
+  <p class="lead">“社长，<br>镜头还开着！”</p>
+  <p>老师在歌剧院试拍，爱露主动当起了向导。后台的春香摸到一只不该拉的拉环。</p>
+  <h2>跳到这一幕</h2>
+  <div id="cues">
+   <button data-frame="0"><time>00:00</time>向导 · 歌剧院试拍<span>↗</span></button>
+   <button data-frame="462"><time>00:15</time>后台 · 一只拉环<span>↗</span></button>
+   <button data-frame="876"><time>00:29</time>登场 · 月亮车<span>↗</span></button>
+   <button data-frame="1517"><time>00:50</time>谢幕 · 四人合照<span>↗</span></button>
+  </div>
+  <p class="hint"><button id="peek" data-still="1723">去拍一张剧照 ↗</button>停在谢幕合照，调整机位，点「拍照」保存没有相纸边框的画面。</p>
+ </aside>
+</div>
+<article class="journal">
+ <div class="paper"><span class="label">实验手记</span><h2>谁打开了<br>舞台的机关？</h2></div>
+ <div class="prose">
+  <p>开场就让老师举着摄影机。只要左上角那盏红灯一直亮着，爱露越是一本正经地带路，等她发现自己入镜的时候就越有意思。</p>
+  <p>第 28 秒，春香碰了一下拉环。先是幕布动了，接着月亮车冲上舞台，彩纸跟着落下来。等四个人终于站好，这次就让她们好好拍一张。</p>
+ </div>
+</article>
+<footer><p>《蔚蓝档案》非官方同人短片。取材于<a href="https://bluearchive-cn.com/news/1528" rel="noreferrer">《0068 来自歌剧的爱情！》</a>的歌剧院委托。月亮车、拉环与合照为同人改编。角色和美术素材权利归原权利人所有。<a href="../cinema/THREE-LICENSE.txt">Three.js 许可</a></p>
+<div class="next"><a href="../../#theater">← 全部动画</a><a href="../newyear/">下一部 · 再许一次愿 ↗</a></div></footer>
+</main>
+</body></html>

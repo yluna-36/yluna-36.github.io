@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>宴会前五分钟 · 礼服日奈与亚子 | YLUNA 项目实验室</title>
+<meta name="description" content="亚子来提醒日奈，离开场只剩五分钟。听见琴声，她把后半句话咽了回去。">
+<link rel="icon" href="/images/logo-icon.png">
+<link rel="stylesheet" href="../index.css">
+<link rel="stylesheet" href="../cinema/player.css">
+<script type="module" src="../cinema/player.js"></script>
+</head>
+<body id="gala" style="--lilac:#f4c6ff;--peach:#ffda9c;--tint:#492745">
+<main>
+<nav class="trail" aria-label="当前位置"><a href="../../">项目实验室</a><span>/</span><a href="../">综合尝试</a><span>/</span><a href="../../#theater">全部动画</a></nav>
+<header>
+ <div class="meta"><span class="label">实验 27</span><span class="tiny-star" aria-hidden="true">✦</span><time datetime="2026-12-25">2026.12.25</time></div>
+ <div class="heading"><h1>宴会前五分钟<span>礼服日奈与亚子</span></h1>
+ <div class="switch" role="group" aria-label="播放方式">
+  <button id="film" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9l5 3-5 3Z"/></svg>原片</button>
+  <button id="realtime" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5Z M3 7l9 5 9-5 M12 12v10"/></svg>实时 3D</button>
+ </div></div>
+</header>
+<div class="layout">
+ <section id="player" data-engine="engine" data-bytes="5327888" aria-label="宴会前五分钟播放器">
+  <div class="stage" id="stage">
+   <video id="video" width="1440" height="1080" preload="none" controls playsinline muted poster="./cover.webp" aria-label="宴会前五分钟 · 无声动画" hidden></video>
+   <div id="mount" hidden></div>
+   <button id="poster" aria-label="播放无声短片，时长 45 秒"><img src="./cover.webp" width="1200" height="900" fetchpriority="high" alt="亚子在烛光下停步，日奈坐在三角钢琴旁"><span class="play"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7Z"/></svg></span><span class="duration">00:45</span></button>
+   <div id="loading" role="status" hidden><span id="message">正在布置舞台…</span><progress aria-label="载入舞台和角色" id="progress" max="1"></progress><button id="back">返回原片</button></div>
+  </div>
+  <div id="tools" hidden>
+   <div class="transport">
+    <button id="play" aria-label="播放">播放</button><input id="seek" type="range" aria-label="时间轴" min="0" max="1349" step="1" value="0"><output id="time">00:00</output><button id="speed" aria-label="切换速度">1×</button>
+   </div>
+   <div class="tools"><button id="reset">视角复位</button><button id="captions" aria-pressed="true">字幕开</button><button id="repeat" aria-pressed="false">分段循环</button><button id="snap">拍照 ↓</button><button id="full">全屏</button></div>
+  </div>
+  <div class="foot"><span id="tip">无声短片　·　1440 × 1080　·　30 帧/秒</span><a id="save" download="宴会前五分钟·礼服日奈与亚子.mp4" href="./gala.mp4">下载原片 <small>64 MB</small> ↓</a></div>
+  <div id="status" role="status" hidden></div>
+ </section>
+ <aside>
+  <p class="overline">空崎日奈　×　天雨亚子</p>
+  <p class="lead">“第一排，<br>能再留一个位子吗？”</p>
+  <p>亚子来提醒日奈，离开场只剩五分钟。听见琴声，她把后半句话咽了回去。</p>
+  <h2>跳到这一幕</h2>
+  <div id="cues">
+   <button data-frame="0"><time>00:00</time>琴房来客<span>↗</span></button>
+   <button data-frame="444"><time>00:14</time>被发现了<span>↗</span></button>
+   <button data-frame="835"><time>00:27</time>第一排<span>↗</span></button>
+  </div>
+  <p class="hint"><button id="peek" data-still="1221">去看座位卡 ↗</button>停在两个人的茶桌旁，拖动镜头，看看桌上多了谁的座位卡。</p>
+ </aside>
+</div>
+<article class="journal">
+ <div class="paper"><span class="label">实验手记</span><h2>第一排，<br>留给谁？</h2></div>
+ <div class="prose">
+  <p>本来只想拍日奈弹琴。亚子一进门，第一句台词就停在了“五分……”上。她下一次开口，已经是在替日奈多争取一点时间了。</p>
+  <p>到了茶桌边，日奈问第一排能不能再留个位子。亚子答得很快，老师的座位早就安排好了。再等三秒，镜头才把桌上的小卡片交给她看。</p>
+ </div>
+</article>
+<footer><p>《蔚蓝档案》非官方同人短片。取材于<a href="https://bluearchive-cn.com/news/1467" rel="noreferrer">《阳光绽放 她们的小夜曲》</a>，对白、座位卡与分镜为同人创作。角色和美术素材权利归原权利人所有。<a href="../cinema/THREE-LICENSE.txt">Three.js 许可</a></p>
+<div class="next"><a href="../../#theater">← 全部动画</a><a href="../opera/">下一部 · 社长，镜头还开着！ ↗</a></div></footer>
+</main>
+</body></html>

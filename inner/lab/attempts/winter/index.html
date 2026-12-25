@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>零点捉迷藏 · 冬装篇 | YLUNA 项目实验室</title>
+<meta name="description" content="小雪只要再躲十几秒，就能跑到明年。可她忘了藏好头顶的光环。">
+<link rel="icon" href="/images/logo-icon.png">
+<link rel="stylesheet" href="../index.css">
+<link rel="stylesheet" href="../cinema/player.css">
+<script type="module" src="../cinema/player.js"></script>
+</head>
+<body id="winter" style="--lilac:#b9cdff;--peach:#ffbed6;--tint:#253964">
+<main>
+<nav class="trail" aria-label="当前位置"><a href="../../">项目实验室</a><span>/</span><a href="../">综合尝试</a><span>/</span><a href="../../#theater">全部动画</a></nav>
+<header>
+ <div class="meta"><span class="label">实验 26</span><span class="tiny-star" aria-hidden="true">✦</span><time datetime="2026-12-24">2026.12.24</time></div>
+ <div class="heading"><h1>零点捉迷藏<span>冬装篇</span></h1>
+ <div class="switch" role="group" aria-label="播放方式">
+  <button id="film" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9l5 3-5 3Z"/></svg>原片</button>
+  <button id="realtime" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5Z M3 7l9 5 9-5 M12 12v10"/></svg>实时 3D</button>
+ </div></div>
+</header>
+<div class="layout">
+ <section id="player" data-engine="paper" data-bytes="6051364" aria-label="零点捉迷藏播放器">
+  <div class="stage" id="stage">
+   <video id="video" width="1440" height="1080" preload="none" controls playsinline muted poster="./cover.webp" aria-label="零点捉迷藏 · 无声动画" hidden></video>
+   <div id="mount" hidden></div>
+   <button id="poster" aria-label="播放无声短片，时长 32 秒"><img src="./cover.webp" width="1200" height="900" fetchpriority="high" alt="小雪抱着平板转身，诺亚出现在反省室门口"><span class="play"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7Z"/></svg></span><span class="duration">00:32</span></button>
+   <div id="loading" role="status" hidden><span id="message">正在布置舞台…</span><progress aria-label="载入舞台和角色" id="progress" max="1"></progress><button id="back">返回原片</button></div>
+  </div>
+  <div id="tools" hidden>
+   <div class="transport">
+    <button id="play" aria-label="播放">播放</button><input id="seek" type="range" aria-label="时间轴" min="0" max="959" step="1" value="0"><output id="time">00:00</output><button id="speed" aria-label="切换速度">1×</button>
+   </div>
+   <div class="tools"><button id="reset">视角复位</button><button id="captions" aria-pressed="true">字幕开</button><button id="repeat" aria-pressed="false">分段循环</button><button id="snap">拍照 ↓</button><button id="full">全屏</button></div>
+  </div>
+  <div class="foot"><span id="tip">无声短片　·　1440 × 1080　·　30 帧/秒</span><a id="save" download="零点捉迷藏·冬装篇.mp4" href="./winter.mp4">下载原片 <small>46 MB</small> ↓</a></div>
+  <div id="status" role="status" hidden></div>
+ </section>
+ <aside>
+  <p class="overline">小雪　×　诺亚</p>
+  <p class="lead">“再撑十几秒……<br>就能跑到明年啦！”</p>
+  <p>小雪只要再躲十几秒，就能跑到明年。可她忘了藏好头顶的光环。</p>
+  <h2>跳到这一幕</h2>
+  <div id="cues">
+   <button data-frame="0"><time>00:00</time>反省室 · 再玩一局<span>↗</span></button>
+   <button data-frame="227"><time>00:07</time>走廊 · 跨年倒计时<span>↗</span></button>
+   <button data-frame="436"><time>00:14</time>礼盒 · 藏好了吗<span>↗</span></button>
+   <button data-frame="750"><time>00:25</time>天台 · 新年快乐<span>↗</span></button>
+  </div>
+  <p class="hint"><button id="peek" data-still="600">去找小雪 ↗</button>停在诺亚发现光环的那一秒，换个角度看礼盒背后。</p>
+ </aside>
+</div>
+<article class="journal">
+ <div class="paper"><span class="label">实验手记</span><h2>藏住了人，<br>还漏了什么？</h2></div>
+ <div class="prose">
+  <p>这是小雪和诺亚的第一版。冬装来自一张合照。把两个人放进纸艺布景，镜头从反省室门口追到天台，中间只留了一只足够大的礼盒。</p>
+  <p>把画面停在第 20 秒，诺亚面前只有礼盒和一圈粉色的光。再去看<a href="../midnight/">睡衣篇</a>的同一刻，看看换成小人模型后，小雪把自己藏得怎么样。</p>
+ </div>
+</article>
+<footer><p>《蔚蓝档案》非官方同人短片。取材于「秘密的午夜派对」，对白和分镜为本片改编。角色和美术素材权利归原权利人所有。<a href="../cinema/THREE-LICENSE.txt">Three.js 许可</a></p>
+<div class="next"><a href="../../#theater">← 全部动画</a><a href="../midnight/">下一部 · 零点捉迷藏 · 睡衣篇 ↗</a></div></footer>
+</main>
+</body></html>

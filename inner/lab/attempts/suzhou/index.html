@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>苏州拾星记 · 纸艺短片 | YLUNA 项目实验室</title>
+<meta name="description" content="一颗星星掉在平江路上。把它放进齿轮里，能点亮一整条河吗？">
+<link rel="icon" href="/images/logo-icon.png">
+<link rel="stylesheet" href="../index.css">
+<link rel="stylesheet" href="../cinema/player.css">
+<script type="module" src="../cinema/player.js"></script>
+</head>
+<body id="suzhou" style="--lilac:#ffd28e;--peach:#ffa5a2;--tint:#503027">
+<main>
+<nav class="trail" aria-label="当前位置"><a href="../../">项目实验室</a><span>/</span><a href="../">综合尝试</a><span>/</span><a href="../../#theater">全部动画</a></nav>
+<header>
+ <div class="meta"><span class="label">实验 25</span><span class="tiny-star" aria-hidden="true">✦</span><time datetime="2026-12-24">2026.12.24</time></div>
+ <div class="heading"><h1>苏州拾星记<span>纸艺短片</span></h1>
+ <div class="switch" role="group" aria-label="播放方式">
+  <button id="film" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9l5 3-5 3Z"/></svg>原片</button>
+  <button id="realtime" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5Z M3 7l9 5 9-5 M12 12v10"/></svg>实时 3D</button>
+ </div></div>
+</header>
+<div class="layout">
+ <section id="player" data-engine="paper" data-bytes="8320886" aria-label="苏州拾星记播放器">
+  <div class="stage" id="stage">
+   <video id="video" width="1440" height="1080" preload="none" controls playsinline muted poster="./cover.webp" aria-label="苏州拾星记 · 无声动画" hidden></video>
+   <div id="mount" hidden></div>
+   <button id="poster" aria-label="播放无声短片，时长 32 秒"><img src="./cover.webp" width="1200" height="900" fetchpriority="high" alt="秋日入夜，男孩追着花灯跑过苏州的河岸"><span class="play"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7Z"/></svg></span><span class="duration">00:32</span></button>
+   <div id="loading" role="status" hidden><span id="message">正在布置舞台…</span><progress aria-label="载入舞台和角色" id="progress" max="1"></progress><button id="back">返回原片</button></div>
+  </div>
+  <div id="tools" hidden>
+   <div class="transport">
+    <button id="play" aria-label="播放">播放</button><input id="seek" type="range" aria-label="时间轴" min="0" max="959" step="1" value="0"><output id="time">00:00</output><button id="speed" aria-label="切换速度">1×</button>
+   </div>
+   <div class="tools"><button id="reset">视角复位</button><button id="captions" aria-pressed="true">字幕开</button><button id="repeat" aria-pressed="false">分段循环</button><button id="snap">拍照 ↓</button><button id="full">全屏</button></div>
+  </div>
+  <div class="foot"><span id="tip">无声短片　·　1440 × 1080　·　30 帧/秒</span><a id="save" download="苏州拾星记·纸艺短片.mp4" href="./suzhou.mp4">下载原片 <small>46 MB</small> ↓</a></div>
+  <div id="status" role="status" hidden></div>
+ </section>
+ <aside>
+  <p class="overline">平江路　×　小工坊</p>
+  <p class="lead">“咔哒，<br>转起来。”</p>
+  <p>一颗星星掉在平江路上。把它放进齿轮里，能点亮一整条河吗？</p>
+  <h2>跳到这一幕</h2>
+  <div id="cues">
+   <button data-frame="0"><time>00:00</time>清早 · 平江路<span>↗</span></button>
+   <button data-frame="132"><time>00:04</time>伸手 · 接住星星<span>↗</span></button>
+   <button data-frame="332"><time>00:11</time>工坊 · 装好齿轮<span>↗</span></button>
+   <button data-frame="618"><time>00:20</time>入夜 · 灯火沿河跑<span>↗</span></button>
+  </div>
+  <p class="hint"><button id="peek" data-still="801">去看一河灯火 ↗</button>停在花灯升起时，转一转镜头，看看河对岸的屋檐。</p>
+ </aside>
+</div>
+<article class="journal">
+ <div class="paper"><span class="label">实验手记</span><h2>一盏花灯，<br>从哪儿来？</h2></div>
+ <div class="prose">
+  <p>最早想做的，是让一个小人从画面左边一路跑到右边。既然是在苏州，那他出门就会遇见石桥、柳树和一条河。我在路的尽头放了间小工坊。</p>
+  <p>清早捡到的星星刚好能嵌进齿轮。轮子转起来，星星变成一盏会跑的灯。回程还是这条街，天已经黑了，一路都是它的同伴。</p>
+ </div>
+</article>
+<footer><p>原创无声短片。街景、人物和道具采用纸艺风格，实时版可调整镜头并保存画面。<a href="../cinema/THREE-LICENSE.txt">Three.js 许可</a></p>
+<div class="next"><a href="../../#theater">← 全部动画</a><a href="../winter/">下一部 · 零点捉迷藏 ↗</a></div></footer>
+</main>
+</body></html>
