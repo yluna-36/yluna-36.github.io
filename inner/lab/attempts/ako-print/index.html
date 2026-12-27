@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#10121c">
+<title>把颜色留给光环 · 天雨亚子打印实验 · YLUNA</title>
+<meta name="description" content="一个礼服版天雨亚子手办，从 21 件拼到 4 件，从六色试到只换一个光环。转动模型看余辉，对比 13 盘实际切片里的时间、用料和支撑。">
+<link rel="stylesheet" href="print.css">
+<script src="print.js" defer></script>
+</head>
+<body id="top">
+<nav class="trail wrap" aria-label="站内导航">
+  <a href="/inner/lab/">← 项目实验室</a><span>/</span><a href="/inner/lab/attempts/">综合尝试</a>
+  <time datetime="2026-12-27">2026.12.27</time>
+</nav>
+<main class="wrap">
+  <header class="lead">
+    <div class="words">
+      <div class="eyebrow"><i></i> YLUNA &nbsp;/&nbsp; 3D 打印实验</div>
+      <h1>把颜色<br>留给<span>光环</span></h1>
+      <p>我想打一个礼服版天雨亚子。老板说店里有蓝色，偏偏没有肤色。白脸配蓝发，看着总像只涂了一半。</p>
+      <p>后来他又提到夜光料。我突然想，干脆打个纯白的，只在头顶留一圈光，关了灯会是什么样？</p>
+      <a href="#cost" class="jump">看看换色多花了多少料 <span aria-hidden="true">↓</span></a>
+    </div>
+    <div class="lightbox">
+      <div class="film">
+       <div class="scene" id="scene" tabindex="0" role="slider" aria-label="光环观察角度，左右拖动或按方向键" aria-valuemin="0" aria-valuemax="345" aria-valuenow="0" aria-valuetext="初始角度">
+        <img src="ice-front.webp" width="584" height="584" id="front" alt="礼服版天雨亚子白模，头顶是冰蓝色的夜光光环" draggable="false" fetchpriority="high">
+        <span class="stamp">1:7 &nbsp; / &nbsp; 效果模拟</span>
+        <span id="degrees">0°</span>
+       </div>
+        <div class="spin"><button type="button" id="prev" aria-label="向左看 15 度">‹</button><span>左右拖动转一圈</span><button type="button" id="next" aria-label="向右看 15 度">›</button></div>
+      </div>
+      <div class="choices" role="group" aria-label="灯光和夜光颜色" id="lighting">
+        <button data-look="day" aria-pressed="false"><i></i>开灯</button>
+        <button data-look="ice" aria-pressed="true"><i></i>关灯 · 冰蓝</button>
+        <button data-look="mint" aria-pressed="false"><i></i>关灯 · 夜光绿</button>
+      </div>
+      <small id="lightNote" aria-live="polite">光环和支杆连成一件。转到后面，可以看见发光的支杆。</small>
+    </div>
+  </header>
+  <p class="scope"><b>进度</b> 已在 Bambu Studio 切片，尚未实机打印。上面是 24 个角度的渲染图，实际余辉的颜色、亮度和持续时间还要看耗材与吸光条件。</p>
+  <section id="cost" aria-labelledby="cost-title">
+    <p class="eyebrow">01 &nbsp;/&nbsp; 同一套四件模型</p>
+    <h2 id="cost-title">六色版的料，近九成去哪了？</h2>
+    <p class="intro">我起初以为，缺什么颜色，补一卷就好。可深蓝色的裙子刚打完一条线，下一段就要打肤色。共用一个喷嘴，里面剩的蓝料得先挤掉，出料也得在擦料塔上重新稳定下来。</p>
+    <p class="intro">六色版这样换了 2,610 次。冲刷用掉 1,199.59 克，擦料塔又占了 158.46 克，合起来占总量的 <strong>88.57%</strong>。点选下面的配色，看看用料怎么变。</p>
+    <div class="bench">
+      <figure class="mannequin">
+        <img id="figure" src="full.webp" alt="参考六色版的装配预览" width="644" height="1060" loading="lazy">
+        <figcaption id="styleName">参考六色</figcaption>
+      </figure>
+      <div class="math">
+        <div class="colHead gridrow" aria-hidden="true"><span>方案</span><span>总克数</span><span>时长</span><span>换色</span></div>
+        <div id="schemes" role="group" aria-label="选择配色，查看每个方案的用料">
+          <button class="gridrow" data-pick="white" aria-pressed="false"><span>纯白</span><span>171.40</span><span>14时10分</span><span>0 次</span></button>
+          <button class="gridrow" data-pick="rim" aria-pressed="false"><span>仅蓝光环</span><span>171.28</span><span>14时15分</span><span>0 次</span></button>
+          <button class="gridrow" data-pick="duo" aria-pressed="false"><span>蓝发蓝光环</span><span>319.07</span><span>21时20分</span><span>258 次</span></button>
+          <button class="gridrow" data-pick="full" aria-pressed="true"><span>参考六色</span><span>1,533.28</span><span>85时53分</span><span>2,610 次</span></button>
+        </div>
+        <div class="readout" aria-live="polite">
+          <div class="stack" aria-hidden="true"><i id="use"></i><i id="flush"></i><i id="tower"></i></div>
+          <div class="legend"><span>模型与支撑等<b id="used">175.23 g</b></span><span>换色冲刷<b id="purged">1,199.59 g</b></span><span>擦料塔<b id="primed">158.46 g</b></span></div>
+          <p id="note">三盘。头部和身体分盘配色，每盘最多四色。头部盘换色 626 次，身体盘换了 1,984 次。</p>
+        </div>
+        <div class="price"><label for="rate">每克 <input id="rate" type="number" min="0" max="100" step="0.001" value="0.035" inputmode="decimal" aria-label="单价，元每克"> 元</label><span>按克估算 <output id="costOut" for="rate">¥53.66</output></span></div>
+      </div>
+    </div>
+    <p class="caption">13 盘都用 H2S 单喷嘴配置，0.4 mm 喷嘴，0.12 mm 层高，PLA Basic。重量含支撑和底边，时间按各盘相加。单价可以改，未另计机时、人工或失败重打。蓝光环按普通蓝色 PLA 试切，夜光料还要另配参数。</p>
+    <aside class="insight"><b>2.24 g</b><p>只换光环，单独打一盘连支撑约 2.24 克。头发和脸却连在一起，要把头发也打成蓝色，第一盘就得换色 258 次。原来颜色加在哪里，比多加一种颜色更要紧。</p></aside>
+  </section>
+  <section class="assembly" id="pieces" aria-labelledby="part-title">
+    <div><p class="eyebrow">02 &nbsp;/&nbsp; 分件</p>
+      <h2 id="part-title">我舍不得切开那只手</h2>
+      <p>店里只有熔融挤出机。我怕一体打印时，支撑把头发和手指裹住。全拆成 21 件，拼回去又得处理好多条缝。</p>
+      <p>我还想过从手镯那里把垂下来的手切开，刚好能藏住接缝。放大一看，手镯实在太细。我决定先留着，等实打真的遇到问题再改。</p>
+      <table><caption>第一轮单色切片，尚未调整头部和身体支撑</caption>
+        <thead><tr><th>方案</th><th>盘数</th><th>总用料</th><th>时间</th></tr></thead>
+        <tbody>
+          <tr><th>一体</th><td>1</td><td>220.45 g</td><td>16 时 22 分</td></tr>
+          <tr class="chosen"><th>四件</th><td>3</td><td>174.75 g</td><td>14 时 06 分</td></tr>
+          <tr><th>拆成 21 件</th><td>6</td><td>171.57 g</td><td>15 时 26 分</td></tr>
+        </tbody>
+      </table>
+      <p class="caption">最后保留光环、头部、身体、底座。调整支撑后，四件纯白版为 171.40 克。</p>
+    </div>
+    <figure class="exploded">
+      <img alt="拆开的四件白模，可看到光环支杆、颈部和鞋底的定位结构" src="split.webp" loading="lazy" width="644" height="1060" id="splitFig">
+      <div class="choices" role="group" id="parts" aria-label="查看装配"><button data-src="split" aria-pressed="true">拆开</button><button data-src="white" aria-pressed="false">合拢</button></div>
+    </figure>
+  </section>
+  <section id="supports" aria-labelledby="supports-title">
+    <p class="eyebrow">03 &nbsp;/&nbsp; 支撑</p>
+    <h2 id="supports-title">我最担心的是拆支撑那一下</h2>
+    <p class="intro">头部试了几个朝向，最后把头顶朝下，再偏 9°。侧面的发梢躲开了支撑，代价是头顶和刘海还得修。身体仍然直立，把支撑横向间距从 0.35 mm 放宽到 0.42 mm，支撑阈值从 32° 调到 25°。</p>
+    <div class="row"><strong>切片路径叠加</strong><div class="choices" id="versions" role="group" aria-label="支撑对照"><button data-pass="0" aria-pressed="false">调整前</button><button data-pass="1" aria-pressed="true">调整后</button></div></div>
+    <div class="details">
+      <figure><img src="hair1.webp" id="hair" width="672" height="541" loading="lazy" alt="调整后，侧面发梢附近的支撑"><figcaption><b>侧面发梢</b><span id="hairStat">头部支撑约 0.93 g</span></figcaption></figure>
+      <figure><img src="arm1.webp" id="arm" width="672" height="541" loading="lazy" alt="调整后，垂手指尖的支撑近接区"><figcaption><b>垂手指尖</b><span id="handStat">近接投影约 36.11 mm²</span></figcaption></figure>
+    </div>
+    <p class="caption">绿色是树状支撑，橙色是支撑界面。头部支撑估重含界面，不含光环和底边。红色是距模型上下 0.36 mm 以内的支撑投影。它能帮我找出要留神的地方，不能直接换算成断裂概率。</p>
+  </section>
+  <section class="end"><p class="eyebrow">下一步 &nbsp;/&nbsp; 还没上机</p><h2>先打一套纯白的。</h2><p>我会先看刘海有没有缺口、手指能不能完整拆出来，再看看脖子和鞋底的接缝。要是这几个地方都过关，想试夜光时，重打一个光环就够了。</p></section>
+</main>
+<footer class="wrap">
+  <p>原模型为 Pikky Prints 的 Ako (Dress)。这里记录分件、切片和配色实验，仅展示渲染图与测算数据。</p>
+  <a href="#top">回到光环 ↑</a>
+</footer>
+</body>
+</html>

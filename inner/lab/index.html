@@ -20,17 +20,19 @@ blockquote{margin:1rem 0;padding:.6rem .9rem;border-left:2px solid var(--accent)
 .action{background:var(--accent);color:#171126;text-decoration:none}button{cursor:pointer;background:transparent;color:var(--ink);border:1px solid var(--line)}
 small{color:var(--muted)}
 article + article{margin-top:1.1rem}
-:is(#intro,#noa-xiexie,#noa-pet){display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:1.35rem;align-items:center;scroll-margin-top:1.1rem}
-:is(#intro,#noa-xiexie,#noa-pet) .eyebrow{letter-spacing:.1em}
-:is(#intro,#noa-xiexie,#noa-pet) h2{margin-top:.35rem}
-:is(#intro,#noa-xiexie,#noa-pet) .demo-shot{margin:0;display:block;overflow:hidden;border-radius:.65rem;aspect-ratio:1.24;background:#192d54}
-:is(#intro,#noa-xiexie,#noa-pet) .demo-shot img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .45s}
-:is(#intro,#noa-xiexie,#noa-pet) .rec{display:inline-flex;min-height:44px;align-items:center;text-underline-offset:4px;padding:0 .1rem}
-:is(#intro,#noa-xiexie,#noa-pet) .actions{margin-bottom:0;align-items:center;gap:.9rem}
-:is(#intro,#noa-xiexie,#noa-pet):target{border-color:#9280bc}
-@media(hover:hover) and (prefers-reduced-motion:no-preference){:is(#intro,#noa-xiexie,#noa-pet) .demo-shot:hover img{transform:scale(1.035)}}
-@media(max-width:665px){:is(#intro,#noa-xiexie,#noa-pet){grid-template-columns:1fr;gap:.85rem}:is(#intro,#noa-xiexie,#noa-pet) .demo-shot{grid-row:1;aspect-ratio:16/8.1}:is(#intro,#noa-xiexie,#noa-pet) .actions{gap:.72rem}}
+:is(#intro,#noa-xiexie,#noa-pet,#ako-print){display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:1.35rem;align-items:center;scroll-margin-top:1.1rem}
+:is(#intro,#noa-xiexie,#noa-pet,#ako-print) .eyebrow{letter-spacing:.1em}
+:is(#intro,#noa-xiexie,#noa-pet,#ako-print) h2{margin-top:.35rem}
+:is(#intro,#noa-xiexie,#noa-pet,#ako-print) .demo-shot{margin:0;display:block;overflow:hidden;border-radius:.65rem;aspect-ratio:1.24;background:#192d54}
+:is(#intro,#noa-xiexie,#noa-pet,#ako-print) .demo-shot img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .45s}
+:is(#intro,#noa-xiexie,#noa-pet,#ako-print) .rec{display:inline-flex;min-height:44px;align-items:center;text-underline-offset:4px;padding:0 .1rem}
+:is(#intro,#noa-xiexie,#noa-pet,#ako-print) .actions{margin-bottom:0;align-items:center;gap:.9rem}
+:is(#intro,#noa-xiexie,#noa-pet,#ako-print):target{border-color:#9280bc}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){:is(#intro,#noa-xiexie,#noa-pet,#ako-print) .demo-shot:hover img{transform:scale(1.035)}}
+@media(max-width:665px){:is(#intro,#noa-xiexie,#noa-pet,#ako-print){grid-template-columns:1fr;gap:.85rem}:is(#intro,#noa-xiexie,#noa-pet,#ako-print) .demo-shot{grid-row:1;aspect-ratio:16/8.1}:is(#intro,#noa-xiexie,#noa-pet,#ako-print) .actions{gap:.72rem}}
 #noa-xiexie .demo-shot{aspect-ratio:1916/1080}
+#ako-print .demo-shot{aspect-ratio:1}
+@media(max-width:665px){#ako-print .demo-shot{aspect-ratio:1.55}#ako-print .demo-shot img{object-position:50% 31%}}
 </style>
 <link rel="stylesheet" href="./theater.css">
 </head>
@@ -42,6 +44,15 @@ article + article{margin-top:1.1rem}
 <h2 id="attempt-library-title">综合尝试</h2>
 <p>把我做过的网站、小工具和连接实验放进同一个尝试库。按方向浏览，每件事都有一个子页，会说明做到了哪一步。</p>
 <div class="actions"><a class="action" href="/inner/lab/attempts/">打开综合尝试 ↗</a><a class="rec" href="#theater">动画选片 ↘</a></div>
+</article>
+<article id="ako-print" aria-labelledby="ako-print-title">
+<div>
+<span class="eyebrow">3D 打印 · 切片实验</span>
+<h2 id="ako-print-title">把颜色留给光环</h2>
+<p>同一个天雨亚子手办，从纯白改成六色，要多用 1.36 公斤的料。要是只换头顶那一小圈呢？</p>
+<div class="actions"><a class="action" href="/inner/lab/attempts/ako-print/">关灯看光环 ↗</a></div>
+</div>
+<a class="demo-shot" href="/inner/lab/attempts/ako-print/" aria-label="打开天雨亚子打印实验" tabindex="-1"><img src="/inner/lab/attempts/ako-print/ice-front.webp" alt="白模的头顶浮着一圈冰蓝色的光" width="584" height="584" decoding="async"></a>
 </article>
 <article id="noa-pet" aria-labelledby="noa-pet-title">
 <div>
