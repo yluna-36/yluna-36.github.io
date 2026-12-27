@@ -8,8 +8,8 @@
 <meta name="theme-color" content="#10121c">
 <title>把颜色留给光环 · 天雨亚子打印实验 · YLUNA</title>
 <meta name="description" content="一个礼服版天雨亚子手办，从 21 件拼到 4 件，从六色试到只换一个光环。转动模型看余辉，对比 13 盘实际切片里的时间、用料和支撑。">
-<link rel="stylesheet" href="print.css">
-<script src="print.js" defer></script>
+<link rel="stylesheet" href="print.css?v=2">
+<script src="print.js?v=2" defer></script>
 </head>
 <body id="top">
 <nav class="trail wrap" aria-label="站内导航">
@@ -25,22 +25,46 @@
       <p>后来他又提到夜光料。我突然想，干脆打个纯白的，只在头顶留一圈光，关了灯会是什么样？</p>
       <a href="#cost" class="jump">看看换色多花了多少料 <span aria-hidden="true">↓</span></a>
     </div>
-    <div class="lightbox">
+    <div id="viewerHome">
+     <div class="lightbox">
       <div class="film">
-       <div class="scene" id="scene" tabindex="0" role="slider" aria-label="光环观察角度，左右拖动或按方向键" aria-valuemin="0" aria-valuemax="345" aria-valuenow="0" aria-valuetext="初始角度">
-        <img src="ice-front.webp" width="584" height="584" id="front" alt="礼服版天雨亚子白模，头顶是冰蓝色的夜光光环" draggable="false" fetchpriority="high">
-        <span class="stamp">1:7 &nbsp; / &nbsp; 效果模拟</span>
-        <span id="degrees">0°</span>
+       <div class="scene" id="scene" tabindex="0" role="slider" aria-label="天雨亚子全身白模，左右方向键旋转，加减键缩放，数字 0 看全身" aria-describedby="hint" aria-valuemin="0" aria-valuemax="345" aria-valuenow="0" aria-valuetext="初始角度">
+        <div id="frame">
+          <img src="frames/ice-0.webp" width="1920" height="1920" id="front" alt="天雨亚子礼服白模全身，从冰蓝色夜光光环到脚下的圆形底座" draggable="false" fetchpriority="high">
+        </div>
        </div>
-        <div class="spin"><button type="button" id="prev" aria-label="向左看 15 度">‹</button><span>左右拖动转一圈</span><button type="button" id="next" aria-label="向右看 15 度">›</button></div>
+       <span class="stamp">1:7 · 模拟</span>
+       <span id="degrees">0°</span>
+       <button type="button" id="prev" class="turn" aria-label="向左旋转 15 度">‹</button>
+       <button type="button" id="next" class="turn" aria-label="向右旋转 15 度">›</button>
       </div>
+      <div class="tools" role="group" aria-label="查看范围与缩放">
+        <div class="crops">
+          <button type="button" id="fit" aria-pressed="true" title="回到全身视角">全身</button>
+          <button type="button" id="halo" aria-pressed="false" title="放大头部和光环">光环特写</button>
+        </div>
+        <div class="zoom">
+          <button type="button" id="minus" disabled aria-label="缩小">−</button>
+          <output id="ratio" aria-label="放大倍数" aria-live="off">1.0×</output>
+          <button type="button" id="plus" aria-label="放大">+</button>
+        </div>
+        <button type="button" id="expand" title="全屏查看" aria-label="全屏查看" aria-haspopup="dialog">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/>
+            <path d="M5 5l14 14M19 5 5 19"/>
+          </svg>
+        </button>
+      </div>
+      <p id="hint"><span>左右拖动旋转</span> · <span class="mouse">滚轮缩放</span><span class="touch">双指缩放</span> · <span>双击看细节</span></p>
       <div class="choices" role="group" aria-label="灯光和夜光颜色" id="lighting">
         <button data-look="day" aria-pressed="false"><i></i>开灯</button>
         <button data-look="ice" aria-pressed="true"><i></i>关灯 · 冰蓝</button>
         <button data-look="mint" aria-pressed="false"><i></i>关灯 · 夜光绿</button>
       </div>
       <small id="lightNote" aria-live="polite">光环和支杆连成一件。转到后面，可以看见发光的支杆。</small>
+     </div>
     </div>
+    <dialog id="theater" aria-label="全屏查看白模"></dialog>
   </header>
   <p class="scope"><b>进度</b> 已在 Bambu Studio 切片，尚未实机打印。上面是 24 个角度的渲染图，实际余辉的颜色、亮度和持续时间还要看耗材与吸光条件。</p>
   <section id="cost" aria-labelledby="cost-title">
