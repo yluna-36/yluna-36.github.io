@@ -20,17 +20,18 @@ blockquote{margin:1rem 0;padding:.6rem .9rem;border-left:2px solid var(--accent)
 .action{background:var(--accent);color:#171126;text-decoration:none}button{cursor:pointer;background:transparent;color:var(--ink);border:1px solid var(--line)}
 small{color:var(--muted)}
 article + article{margin-top:1.1rem}
-:is(#intro,#noa-xiexie,#noa-pet,#ako-print){display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:1.35rem;align-items:center;scroll-margin-top:1.1rem}
-:is(#intro,#noa-xiexie,#noa-pet,#ako-print) .eyebrow{letter-spacing:.1em}
-:is(#intro,#noa-xiexie,#noa-pet,#ako-print) h2{margin-top:.35rem}
-:is(#intro,#noa-xiexie,#noa-pet,#ako-print) .demo-shot{margin:0;display:block;overflow:hidden;border-radius:.65rem;aspect-ratio:1.24;background:#192d54}
-:is(#intro,#noa-xiexie,#noa-pet,#ako-print) .demo-shot img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .45s}
-:is(#intro,#noa-xiexie,#noa-pet,#ako-print) .rec{display:inline-flex;min-height:44px;align-items:center;text-underline-offset:4px;padding:0 .1rem}
-:is(#intro,#noa-xiexie,#noa-pet,#ako-print) .actions{margin-bottom:0;align-items:center;gap:.9rem}
-:is(#intro,#noa-xiexie,#noa-pet,#ako-print):target{border-color:#9280bc}
-@media(hover:hover) and (prefers-reduced-motion:no-preference){:is(#intro,#noa-xiexie,#noa-pet,#ako-print) .demo-shot:hover img{transform:scale(1.035)}}
-@media(max-width:665px){:is(#intro,#noa-xiexie,#noa-pet,#ako-print){grid-template-columns:1fr;gap:.85rem}:is(#intro,#noa-xiexie,#noa-pet,#ako-print) .demo-shot{grid-row:1;aspect-ratio:16/8.1}:is(#intro,#noa-xiexie,#noa-pet,#ako-print) .actions{gap:.72rem}}
+:is(#intro,#noa-xiexie,#noa-pet,#ako-print,#starwing){display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:1.35rem;align-items:center;scroll-margin-top:1.1rem}
+:is(#intro,#noa-xiexie,#noa-pet,#ako-print,#starwing) .eyebrow{letter-spacing:.1em}
+:is(#intro,#noa-xiexie,#noa-pet,#ako-print,#starwing) h2{margin-top:.35rem}
+:is(#intro,#noa-xiexie,#noa-pet,#ako-print,#starwing) .demo-shot{margin:0;display:block;overflow:hidden;border-radius:.65rem;aspect-ratio:1.24;background:#192d54}
+:is(#intro,#noa-xiexie,#noa-pet,#ako-print,#starwing) .demo-shot img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .45s}
+:is(#intro,#noa-xiexie,#noa-pet,#ako-print,#starwing) .rec{display:inline-flex;min-height:44px;align-items:center;text-underline-offset:4px;padding:0 .1rem}
+:is(#intro,#noa-xiexie,#noa-pet,#ako-print,#starwing) .actions{margin-bottom:0;align-items:center;gap:.9rem}
+:is(#intro,#noa-xiexie,#noa-pet,#ako-print,#starwing):target{border-color:#9280bc}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){:is(#intro,#noa-xiexie,#noa-pet,#ako-print,#starwing) .demo-shot:hover img{transform:scale(1.035)}}
+@media(max-width:665px){:is(#intro,#noa-xiexie,#noa-pet,#ako-print,#starwing){grid-template-columns:1fr;gap:.85rem}:is(#intro,#noa-xiexie,#noa-pet,#ako-print,#starwing) .demo-shot{grid-row:1;aspect-ratio:16/8.1}:is(#intro,#noa-xiexie,#noa-pet,#ako-print,#starwing) .actions{gap:.72rem}}
 #noa-xiexie .demo-shot{aspect-ratio:1916/1080}
+#starwing .demo-shot{aspect-ratio:1.24;background:#e7e4f4}
 #ako-print .demo-shot{aspect-ratio:1}
 @media(max-width:665px){#ako-print .demo-shot{aspect-ratio:1.55}#ako-print .demo-shot img{object-position:50% 31%}}
 </style>
@@ -44,6 +45,15 @@ article + article{margin-top:1.1rem}
 <h2 id="attempt-library-title">综合尝试</h2>
 <p>把我做过的网站、小工具和连接实验放进同一个尝试库。按方向浏览，每件事都有一个子页，会说明做到了哪一步。</p>
 <div class="actions"><a class="action" href="/inner/lab/attempts/">打开综合尝试 ↗</a><a class="rec" href="#theater">动画选片 ↘</a></div>
+</article>
+<article id="starwing" aria-labelledby="starwing-title">
+<div>
+<span class="eyebrow">3D 建模 · 两版对照</span>
+<h2 id="starwing-title">卷发怎么就成了弹簧？</h2>
+<p>做星翼的时候，我把每一圈头发绕得太齐了。到了第四版，左右两束从不同的高度起卷，发尾也各自拐了个弯。把两版一起转到侧面，差别最明显。</p>
+<div class="actions"><a class="action" href="/inner/lab/attempts/starwing/">转一转，对照两版手办 ↗</a></div>
+</div>
+<a class="demo-shot" href="/inner/lab/attempts/starwing/" aria-label="打开星翼三维对照" tabindex="-1"><img src="/inner/lab/attempts/starwing/poster.webp" alt="星翼第四版的面雕和两束浅紫色卷发" width="1178" height="950" decoding="async"></a>
 </article>
 <article id="ako-print" aria-labelledby="ako-print-title">
 <div>

@@ -1,0 +1,109 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>星翼 · 面雕与卷发 | YLUNA 实验室</title>
+<meta name="description" content="把第三版和第四版放在同一个角度，转一圈，看眼尾、刘海和卷发的弧度怎么变了。">
+<link rel="icon" href="./poster.webp">
+<style>
+:root{--ink:#342e48;--sub:#7e7790;--accent:#7256a3;--tint:#efeaf9;--line:#e0ddea;--paper:#fcfbfe;color:var(--ink);background:var(--paper);font:14px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif}*{box-sizing:border-box}body{height:100vh;height:100dvh;margin:0;display:flex;flex-flow:column;overflow:hidden}button{font:inherit;white-space:nowrap;color:inherit;appearance:none;border:none;padding:0;background:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:background .15s,color .15s;touch-action:manipulation}button:focus-visible{outline:2px solid #7452bf;outline-offset:-2px}button:hover{color:var(--accent);background:#f0ecf8}button[aria-pressed=true]{background:#e9e1f6;color:#613d94;font-weight:600}svg{width:17px;height:17px;display:inline-block;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}header,nav,footer,.row,.modes,.tag,.brand,.steps,.controls{display:flex;align-items:center}
+header{background:var(--paper);border-bottom:1px solid var(--line);padding:0 26px;height:76px;justify-content:space-between;gap:20px;z-index:2}
+.brand{gap:11px;white-space:nowrap}.mark{color:#72569b;width:41px;height:44px;stroke-width:1.5}.brand b{font:600 25px/1 "Songti SC","STSong",serif;letter-spacing:2px}.brand label{display:block;font:10px/1.3 Georgia;letter-spacing:1.6px;color:var(--accent);margin-top:3px}.brand strong{font-weight:500;color:#706781;letter-spacing:1px;font-size:14px;line-height:20px;padding-left:17px;margin-left:3px;border-left:1px solid var(--line)}
+.modes{position:absolute;left:50%;transform:translateX(-50%)}.steps{gap:3px;border-radius:12px;padding:4px;background:#f1eff6}.steps button{border-radius:9px;padding:8px 17px;font-size:13px;font-weight:500;min-height:34px;color:#777084}.steps button[aria-pressed=true]{background:white;color:#4f376f;box-shadow:0 1px 5px #34214e1a;font-weight:600}
+.actions{display:flex;align-items:center;gap:13px}.dot{width:13px;height:13px;border-radius:50%;background:linear-gradient(135deg,#fafafa 23%,#b3bfd5);box-shadow:inset 0 0 0 1px #725f9b28}.dot.col{background:conic-gradient(#8d79ca,#e3a0d0,#ffd6c5,#95cce5,#8d79ca)}
+.actions .steps button{padding:7px 12px}.button{padding:10px 14px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line);font-size:13px}
+main{flex:1;position:relative;min-height:0;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 36%,#fdfcff 0%,#e9e8f2 60%,#d4d3e4 100%)}
+main::before{pointer-events:none;content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 36%,#fafaff,#ececf4 58%,#dddeeb);background-size:50% 100%}
+main:not([data-layout=pair])::before{display:none}main[data-layout=pair]::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;background:#c3bdcf;pointer-events:none}
+canvas{touch-action:none;position:absolute;inset:0;cursor:grab;width:100%;height:100%}canvas:active{cursor:grabbing}
+.tag,.badge{position:absolute;z-index:1;top:19px;gap:10px;pointer-events:none;border-radius:29px;background:#fffffff2;padding:5px 14px 5px 6px;font-weight:500;font-size:13px;box-shadow:0 2px 10px #6053760c;border:1px solid #cbc7d658;letter-spacing:.8px;left:22px}
+.tag b{font:italic bold 14px/27px Georgia;letter-spacing:0;text-align:center;width:27px;border-radius:50%;background:#928da4;color:white}#after{color:#5e418f}#after b{background:#7557ae}
+[data-layout=pair] #after{left:calc(50% + 22px)}[data-layout=slide] #after{left:auto;right:22px}
+#divider{width:40px;position:absolute;inset:0 auto 0 50%;transform:translateX(-50%);touch-action:none;display:flex;justify-content:center;align-items:center;cursor:ew-resize;background:transparent}
+#divider:after{position:absolute;top:0;bottom:0;left:calc(50% - 1px);width:2px;background:#fff;box-shadow:0 0 8px #79698275;content:"";z-index:-1}
+#divider svg{color:#6c5494;box-shadow:0 2px 10px #68588047;background:white;border-radius:50%;padding:6px;width:36px;height:36px}
+.controls{position:absolute;right:22px;bottom:22px;z-index:2;flex-flow:column;border-radius:14px;background:#fffffff2;box-shadow:0 3px 14px #51406316;overflow:hidden}
+.controls button{width:41px;height:40px}.controls button+button{border-top:1px solid #ece8f2}.controls svg{width:20px;height:20px}
+#tabs{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);box-shadow:0 4px 16px #33204c22}
+#tabs button{min-width:108px}#tabs [aria-pressed=true]{background:#7255a3;color:#fff}
+#wait{position:absolute;inset:0;background:#efedf7;z-index:5;display:grid;place-content:center;text-align:center;gap:12px;color:#6d568f}
+#wait svg{height:36px;width:36px;margin:auto}
+nav{gap:4px;justify-content:center;padding:14px 0 10px}nav button{padding:9px 16px;font-size:14px;border-radius:10px;font-weight:500}nav [aria-pressed=true]{background:#6b5198;color:#fff}
+#bangs{margin-left:18px;border:1px solid #d8d1e5}#bangs[aria-pressed=true]{background:#f2eafa;color:#7255aa}
+footer{height:32px;justify-content:center;gap:18px;color:#857c94;font-size:12px;letter-spacing:.25px;padding-bottom:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+footer b{font-weight:500;color:#756395;display:flex;align-items:center;gap:5px}footer i{width:3px;height:3px;border-radius:50%;background:#c7bfd5}
+[hidden]{display:none!important}.touch{display:none}
+@media(max-width:1020px){
+ header{height:64px;padding:0 15px;gap:10px}.brand strong{display:none}.steps button{padding:8px 10px}.actions{gap:8px}.actions .steps button{padding:7px 9px}nav button{padding:9px 12px}
+}
+@media(max-width:820px){.modes svg{display:none}.button{padding:10px}.actions .steps button{padding:6px 7px}.modes{left:46%}nav{gap:2px}nav button{padding:9px;font-size:13px}#bangs{margin-left:6px}}
+@media(max-width:700px) and (orientation:portrait){
+ header{height:auto;display:grid;grid-template-columns:1fr auto;gap:10px;padding:10px 12px 8px}.brand{gap:7px}.brand b{font-size:21px}.brand label{font-size:8px}.mark{width:31px;height:34px}.modes{position:static;transform:none;grid-column:1/-1;grid-row:2}.modes .steps{width:100%}.modes button{width:33%;padding:6px 2px;min-height:29px}.modes svg{display:block}
+ .actions{gap:8px}.actions .steps button{font-size:12px;min-height:29px;padding:5px 8px}.actions .button{font-size:12px;padding:8px;gap:4px}
+ main[data-layout=pair]::before{background-size:100% 50%}main[data-layout=pair]::after{top:50%;left:0;width:100%;height:1px}
+ .tag{top:10px;left:10px;gap:4px;font-size:11px;padding:3px 8px 3px 4px;letter-spacing:0}.tag b{width:21px;font-size:12px;line-height:21px}
+ [data-layout=pair] #after{top:calc(50% + 10px);left:10px}[data-layout=slide] #after{right:10px}
+ .controls{right:10px;bottom:10px}.controls button{width:32px;height:34px}.controls svg{width:17px}
+ nav{padding:9px 10px;display:grid;grid-template-columns:repeat(4,1fr);gap:5px}nav button{background:#f1eff7;font-size:13px;padding:10px 2px;border-radius:9px}#bangs{margin:0;gap:2px;font-size:12px}#bangs svg{display:none}
+ footer{height:29px;gap:10px;font-size:11px}footer .desk{display:none}.touch{display:inline}
+}
+@media(max-height:540px) and (orientation:landscape){
+ header{height:46px;padding:0 10px}.brand label,.brand strong,footer,.modes svg{display:none}.brand b{font-size:18px}.brand{gap:4px}.mark{width:30px}
+ nav{padding:5px 0;gap:1px}nav button{font-size:12px;padding:7px 8px}#bangs{margin-left:2px}#bangs svg{display:none}.steps button,.actions .steps button{font-size:12px;padding:5px 6px;min-height:25px}.modes{left:44%}.button{font-size:12px;padding:7px}.actions .button svg,.dot{display:none}.tag{top:8px;left:9px;font-size:11px;gap:4px;padding:3px 7px 3px 4px}.tag b{width:20px;line-height:20px;font-size:11px}[data-layout=pair] #after{left:calc(50% + 9px)}
+ .controls{right:10px;bottom:10px}.controls button{width:32px;height:34px}
+}
+
+main:not([data-layout=slide]) .controls{top:19px;bottom:auto;flex-direction:row;border-radius:12px}
+main:not([data-layout=slide]) .controls button+button{border-top:0;border-left:1px solid #ebe8f1}
+main[data-layout=one][data-view=body] #tabs{left:18px;transform:none}
+@media(max-width:700px) and (orientation:portrait){
+ main:not([data-layout=slide]) .controls{top:8px;right:8px}
+ main[data-layout=one][data-view=body] #tabs{bottom:8px;left:50%;transform:translateX(-50%)}
+ #tabs button{min-width:90px;padding:6px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ main:not([data-layout=slide]) .controls{top:8px;right:8px}
+}
+
+a.button{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--accent);white-space:nowrap}
+a.button:hover{background:#f0ecf8}
+#wait{background:#e7e4f4;align-content:stretch;justify-content:stretch;grid-template-rows:minmax(0,1fr) auto;gap:0;padding-bottom:12px}
+#wait img{height:100%;width:100%;object-fit:contain}
+.loader{position:relative;z-index:2;display:flex;gap:8px;align-items:center;justify-content:center;flex-direction:column;padding:6px 16px;font-size:13px}
+.loader a{color:var(--accent)}
+progress{width:min(64vw,305px);height:6px;border:none;accent-color:var(--accent);border-radius:10px;overflow:hidden}
+progress::-webkit-progress-bar{background:#d3c9e4}progress::-webkit-progress-value{background:var(--accent);transition:width .24s}
+main:has(#wait):after{display:none}
+@media(max-width:360px){.brand label,.actions .button svg{display:none}.actions{gap:3px}.brand{gap:2px}.mark{width:24px}.brand b{font-size:18px}.actions .steps button{padding:4px 5px}}
+@media(max-width:674px) and (orientation:landscape){.actions .button svg,.brand svg,.dot{display:none}.actions{gap:3px}.modes{left:41%}.actions .steps button,.modes button{padding:4px}.modes .steps{gap:0}nav button{padding:6px 4px}}
+</style><meta name="robots" content="noindex, nofollow">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;width:0;height:0"><symbol id="sig" viewBox="0 0 48 48"><path d="M26 4l5 13 14 1-11 9 3 14-12-7-12 6 3-13-10-10 14-1z"/><path d="M20 25Q5 26 2 14M21 31C6 33 2 25 2 23M23 23q3-3 4-8q.6 5 5.5 8q-4.3.6-5.6 6Q26 24 23 23" /></symbol><symbol id="focus" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4"/><circle cx="12" cy="12" r="4.2"/></symbol></svg>
+<header>
+ <div class="brand"><svg class="mark"><use href="#sig"/></svg><div><b>星翼</b><label>STARWING</label></div><strong>面雕与卷发</strong></div>
+ <div class="modes"><div class="steps">
+  <button data-layout="pair"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="1.4"/><rect x="14" y="4" width="7" height="16" rx="1.4"/></svg>并排对照</button>
+  <button data-layout="slide"><svg viewBox="0 0 24 24"><path d="M12 2v20M9 5H3v14h6M15 5h6v14h-6M8 10l-2 2 2 2M16 10l2 2-2 2"/></svg>滑动对照</button>
+  <button data-layout="one"><svg viewBox="0 0 24 24"><use href="#focus"/></svg>单独查看</button>
+ </div></div>
+ <div class="actions">
+ <div class="steps"><button data-tone="gray"><i class="dot"></i>白模</button><button data-tone="paint"><i class="dot col"></i>彩色</button></div>
+ <a class="button" href="/inner/lab/#starwing"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>实验室</a></div>
+</header>
+<main data-layout="pair">
+ <canvas aria-label="可旋转的手办三维对照"></canvas>
+ <div id="before" class="tag"><b>03</b>优化前</div><div id="after" class="tag"><b>04</b>优化后</div>
+ <div role="slider" tabindex="0" aria-label="前后分界" aria-valuemin="1" aria-valuemax="99" aria-valuenow="50" id="divider" hidden><svg viewBox="0 0 24 24"><path d="m8 8-4 4 4 4m8-8 4 4-4 4"/></svg></div>
+ <div id="tabs" class="steps" hidden><button data-show="0">03　优化前</button><button data-show="1">04　优化后</button></div>
+ <div class="controls"><button id="plus" title="放大 ＋" aria-label="放大"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button><button id="minus" title="缩小 −" aria-label="缩小"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="reset" title="复位当前视角" aria-label="复位当前视角"><svg viewBox="0 0 24 24"><use href="#focus"/></svg></button></div>
+ 
+ <div id="wait"><img alt="第四版星翼手办彩色预览" src="./poster.webp" width="1178" height="950">
+  <div class="loader"><span role="status">正在加载两版手办 · 24.5 MB</span>
+   <progress aria-label="模型加载进度" value="0" max="100"></progress>
+   <a href="./" id="retry" hidden>重新加载</a>
+   <noscript>开启 JavaScript 后可以旋转模型。</noscript>
+  </div>
+ </div>
+</main>
+<nav aria-label="常用视角"><button data-view="bust">发型全貌</button><button data-view="face">面雕</button><button data-view="left">左卷发</button><button data-view="right">右卷发</button><button data-view="turn">斜侧面</button><button data-view="back">后脑</button><button data-view="body">全身</button><button id="bangs" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12Q12-2 22 12 12 26 2 12Z"/><circle cx="12" cy="12" r="3.5"/></svg><span>隐藏刘海</span></button></nav>
+<footer><b id="sync">视角联动</b><i></i><span class="desk">拖动旋转　·　滚轮缩放　·　右键平移　·　双击复位</span><span class="touch">单指旋转　·　双指缩放或平移</span></footer>
+<script type="module" src="./viewer.js"></script>
+</body></html>
