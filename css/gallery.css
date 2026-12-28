@@ -118,3 +118,52 @@ body.gallery-viewer-open { overflow: hidden; }
     .gallery-trip .gallery-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
     .gallery-trip .gallery-open { height: clamp(195px, 75vw, 330px); }
 }
+
+/* Travel journals live alongside the original photo essays. */
+.journey-heading,.journey-entry,.journey-info,.journey-stops,.journey-filters {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+}
+.journey-heading,.journey-entry,.journey-info { justify-content: space-between; }
+.journey-entry,.journeys { color: var(--text-color-3); margin: 26px 0 18px; }
+.journey-entry { padding: 15px 20px; border-radius: 12px; background: var(--background-color-2); font-size: 14px; text-decoration: none; }
+.journey-entry span:first-child,.journey-heading h2,.journey-card h3,.journey-notes {
+    font-family: "Songti SC",STSong,"Noto Serif SC",serif; font-weight: 800; letter-spacing: .065em;
+}
+.journey-entry span:first-child { font-size: 20px; }
+.journey-heading h2,.journey-notes { font-size: clamp(24px,3.8vw,32px); line-height: 1.45; margin: 4px 0 0; }
+.journey-heading p,.journey-card p,.journey-info,.journey-stops { font-size: 14px; line-height: 1.6; margin: 0; color: var(--text-color-4); }
+.journey-heading { align-items: end; }
+.journey-filters { margin: 16px 0 22px; gap: 4px; }
+.journey-filters button {
+    cursor: pointer; padding: 7px 12px; font: inherit; font-size: 14px; color: var(--text-color-3);
+    border: 1px solid transparent; border-radius: 6px; min-height: 36px; background: transparent;
+}
+.journey-filters button[aria-pressed=true] { color: #fff8e7; background: #16534b; }
+.journey-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 34px 20px; }
+.journey-card { min-width: 0; }
+.journey-play,.journey-stops a { color: inherit; display: block; text-decoration: none; }
+.journey-image { position: relative; aspect-ratio: 1.49; border-radius: 12px; overflow: hidden; background: var(--background-color-2); }
+.journey-image img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .65s; }
+.journey-time { position: absolute; bottom: 12px; right: 12px; color: #fff8e5; background: #061819b8; border-radius: 18px; padding: 6px 10px; font: 500 12px/1.2 system-ui,sans-serif; font-variant-numeric: tabular-nums; }
+.journey-time span { font-size: 10px; padding-right: 3px; }
+.journey-info { margin: 12px 0 4px; font-size: 12px; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.journey-card h3 { color: var(--text-color-2); font-size: clamp(19px,2.7vw,24px); margin: 0 0 3px; line-height: 1.45; }
+.journey-stops { margin-top: 3px; gap: 6px; }
+.journey-stops a { color: var(--primary-color); line-height: 2.6; font-size: 14px; }
+.journey-notes { margin-top: 38px; padding-top: 28px; border-top: 1px solid var(--background-color-3); font-size: 24px; }
+.journeys :focus-visible,.journey-entry:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) { .journey-play:hover img { transform: scale(1.045); } }
+@media (max-width:940px) { .journey-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 28px 16px; } }
+@media (max-width:560px) {
+    .journey-filters button { font-size: 13px; padding: 7px 8px; }
+    .journey-grid { grid-template-columns: 1fr; }
+    .journey-image { aspect-ratio: 1.78; }
+    .journey-card h3 { font-size: 24px; }
+    .journey-heading p { font-size: 12px; }
+}
+.gallery-page .journey-play .journey-time, .gallery-page .journey-play .journey-time span { color: #fff8e5 !important; }
+@media (max-width:560px) {
+    .journey-filters { display: grid; grid-template-columns: 1.5fr repeat(5, minmax(0, 1fr)); gap: 1px; }
+    .journey-filters button { padding-inline: 2px; min-height: 40px; }
+}
+@media (max-width:370px) { .journey-filters { grid-template-columns: repeat(3,minmax(0,1fr)); } }

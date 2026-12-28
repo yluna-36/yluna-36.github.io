@@ -36,6 +36,22 @@
     const albumById = new Map(albums.map(album => [album.id, album]));
     albums.forEach(album => albumById.set(album.getAttribute('aria-labelledby'), album));
     const tiles = Array.from(root.querySelectorAll('[data-album-link]'));
+    const journeys = root.querySelector('.journeys');
+    const travelEntry = root.querySelector('.journey-entry');
+    function filterTrips(year) {
+      if (!journeys || journeys.hidden) return;
+      journeys.querySelectorAll('[data-journey-year]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.journeyYear === year));
+      });
+      journeys.querySelectorAll('.journey-card').forEach(card => {
+        card.hidden = Boolean(year && card.dataset.year !== year);
+        const cover = card.querySelector('img');
+        if (!card.hidden && !cover.hasAttribute('src')) cover.src = cover.dataset.journeyCover;
+      });
+    }
+    journeys?.querySelectorAll('[data-journey-year]').forEach(button => {
+      button.onclick = () => filterTrips(button.dataset.journeyYear);
+    });
     const pageSize = 8;
     let selection = [];
     let index = 0;
@@ -68,6 +84,11 @@
       }
       navigation.hidden = false;
       directory.hidden = Boolean(active);
+      if (travelEntry) travelEntry.hidden = Boolean(active) || category !== 'albums' || page !== 1;
+      if (journeys) {
+        journeys.hidden = Boolean(active) || category !== 'travel';
+        filterTrips(journeys.querySelector('[aria-pressed="true"]')?.dataset.journeyYear || '');
+      }
       back.hidden = !active;
       if (active) back.href = previousDirectory || route(category);
       else previousDirectory = route(category, page);
