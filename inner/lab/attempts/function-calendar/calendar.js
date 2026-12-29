@@ -111,7 +111,10 @@ const variables={
  sleep:'当天睡眠占用小时，缺失记 0',trip:'有出行记录为 1',fun:'有探索记录为 1',wd:'按周一至五和订阅调班推算的工作日',rest:'订阅标休',makeup:'订阅标班',
  weekend:'周六或周日为 1',dow:'星期一到日为 1–7',t:'距自选起点的天数，起点为 0',d:'月内日号',m:'月份',y:'年份',doy:'年内日序',pi:'圆周率 π',p:'可调参数'
 };
+Object.assign(variables,{good:'完整美好得分 0–100，缺失时先判断 rated',mood:'独立心情分 0–10，缺失时先判断 logged',rated:'五项中正权重项目均已填为 1',logged:'已填心情为 1'});
 const presets=[
+ ['good','美好得分','good','分','#6554d9','只显示填齐有效项目的日期，缺失留空。'],
+ ['mood','心情记录','mood','分','#108476','独立记录的心情，按 0–10 分显示。'],
  ['free','可用时间','free','h','#6554d9','观察时段内，扣除合并后的占用。'],
  ['gap','最长空档','gap','h','#078f84','找出当天最长的一整段空闲。'],
  ['busy','日程占用','busy','h','#3975cf','同一时间的多条记录只算一次。'],
@@ -192,7 +195,7 @@ const make=(el,html)=>{el.innerHTML=html};
 function save(){if(imported){stored=false;return}try{localStorage.setItem(storageKey,JSON.stringify(cfg));stored=true}catch{stored=false}}
 function flash(text){const t=$('#toast');t.textContent=text;t.classList.add('on');clearTimeout(timer);timer=setTimeout(()=>t.classList.remove('on'),2400)}
 function rebuild(){
- model=createDays(data,cfg);
+ model=createDays(data,cfg);syncDailyVars();
  cfg.extras=cfg.extras.filter(id=>id!==cfg.active);
  sel=model.byISO[picked]||model.byISO[nowISO()]||model.byISO[data.stamp.slice(0,10)]||model.days[0];picked=sel.iso;
  save();
@@ -200,7 +203,7 @@ function rebuild(){
 function compute(f,ds,strict=false){
  const fn=Formula.compile(f.expr),vals=ds.map(d=>{try{const x=fn(d.v);if(Math.abs(x)>1e12)throw Error('超出显示范围');return x}catch(e){if(strict)throw Error(d.iso+' · '+e.message);return null}});
  const good=vals.filter(Number.isFinite),min=good.length?Math.min(...good):0,max=good.length?Math.max(...good):0;
- const ratio=x=>x===null?0:min===max?(x===0?0:.6):clamp((x-min)/(max-min),0,1);
+ const ratio=x=>x===null?0:f.id==='good'?x/100:f.id==='mood'?x/10:min===max?(x===0?0:.6):clamp((x-min)/(max-min),0,1);
  return {...f,vals,min,max,ratio,avg:sum(good)/good.length,missing:vals.length-good.length};
 }
 function tint(color,t,light=0.035){
@@ -208,18 +211,20 @@ function tint(color,t,light=0.035){
  return 'rgb('+[1,3,5].map(i=>Math.round(255+(parseInt(color.slice(i,i+2),16)-255)*a)).join(',')+')'
 }
 function shade(s,i){
- const t=s.ratio(s.vals[i]);
+ if(s.vals[i]===null)return 'style="--cell:#f7f7fa;--fg:#a0a4b5"';
+ const t=s.id==='good'?s.vals[i]/100:s.id==='mood'?s.vals[i]/10:s.ratio(s.vals[i]);
  return `style="--cell:${tint(s.color,t,.063)};--fg:${t>.77?'white':'#26233b'}"`;
 }
 function strip(segs,lo,hi,title=''){
  return `<span class="strip" title="${esc(title)}">${segs.map(([a,b])=>`<b style="left:${(a-lo)*100/(hi-lo)}%;width:${(b-a)*100/(hi-lo)}%"></b>`).join('')}</span>`
 }
 function top(){
- make($('#nav'),[['home','日历','cal'],['find','找时间','find'],['library','函数库','lib']].map(([k,n,i])=>btn(k,n,i,page===k?'active':'',!data?'disabled':'')).join(''));
+ make($('#nav'),[['home','日历','cal'],['find','找时间','find'],['review','美好的一天','spark'],['library','函数库','lib']].map(([k,n,i])=>btn(k,n,i,page===k?'active':'',!data?'disabled':'')).join(''));
  make($('#status'),btn('source',(imported?'本地快照':'示例日程')+icon('down',13),'','data-mode'+(imported?' local':''))+ib('settings','gear','计算设置','')+ib('help','help','使用说明'))
 }
 function render(){
  top();
+ if(page==='review')return reviewPage();
  if(page==='find') return findPage();
  if(page==='library')return libraryPage();
  const ds=dates();
@@ -235,14 +240,15 @@ function render(){
  ${btn('edit:'+f.id,`<code class="clamp">${esc(f.expr)}</code>${icon('edit',13)}`,'','fxline','title="编辑当前公式"')}<div class="grow"></div>
  <div class="row">${btn('layers','图层'+(series.length>1?' · '+series.length:''),'layers','button'+(series.length>1?' soft':''))}${ib('edit:new','plus','新建函数','soft')}</div></div>`;
  const footer=`<footer class="spread small"><span class="inline">${icon('lock',13)}${imported?'仅本页读取 · '+data.stamp:'浏览器生成示例日程'} · 上海时间</span><span class="hide-sm">空闲仅表示没有登记占用</span>${btn('source','数据与计算口径 '+icon('right',13),'','text')}</footer>`;
- make($('#main'),bar+`<div class="layout" style="--tone:${f.color}"><section class="panel map">${form}${primary.missing?`<p class="warn">${primary.missing} 天无法求值，显示为 —</p>`:''}${mapView(ds)}</section><aside class="side stack">${details()}${dailyCard()}</aside></div>`+footer);
+ make($('#main'),bar+`<div class="layout" style="--tone:${f.color}"><section class="panel map">${form}${primary.missing?`<p class="warn">${primary.missing} 天${['good','mood'].includes(primary.id)?'没有完整记录':'无法求值'}，显示为 —</p>`:''}${mapView(ds)}</section><aside class="side stack">${details()}${dailyCard()}</aside></div>`+footer);
  draw()
 }
 
 function mapView(ds){
  const f=primary;
  const keys=`<div class="chartkeys">${series.map((s,i)=>btn('apply:'+s.id,dot(s.color)+esc(s.name),'','','title="作为主函数"')).join('')}</div>`;
- let legend=`<div class="legend small spread"><span class="inline">${cfg.view==='month'?`<i class="linekey"></i>占用 · ${clock(cfg.lo)}–${clock(cfg.hi)}`:'颜色按全年数值映射'}</span><span class="inline">${value(f.min,f.unit,true)}<span class="scale">${[0,.26,.46,.66,.84,1].map(t=>`<i style="background:${tint(f.color,t,.063)}"></i>`).join('')}</span>${value(f.max,f.unit,true)}</span></div>`;
+ const scoreMetric=f.id==='good'||f.id==='mood';
+ let legend=`<div class="legend small spread"><span class="inline">${cfg.view==='month'?`<i class="linekey"></i>占用 · ${clock(cfg.lo)}–${clock(cfg.hi)}`:'颜色按全年数值映射'}</span><span class="inline">${value(scoreMetric?0:f.min,f.unit,true)}<span class="scale">${[0,.26,.46,.66,.84,1].map(t=>`<i style="background:${tint(f.color,t,.063)}"></i>`).join('')}</span>${value(scoreMetric?(f.id==='good'?100:10):f.max,f.unit,true)}</span></div>`;
  const stats=`<div class="statsline"><span>最低 <b>${value(f.min,f.unit)}</b></span><span>平均 <b>${value(f.avg,f.unit)}</b></span><span>最高 <b>${value(f.max,f.unit)}</b></span></div>`;
  const graph=`<div class="chartbox" id="plot"><div class="tip"></div></div>`;
  if(cfg.view==='curve')return keys+stats+graph+`<p class="small">${!sharedUnits()?'单位不同，各曲线按当月的最低和最高值缩放至 0–100%。':'横轴为日期，纵轴为函数值。相同单位的曲线共用刻度。'}点击曲线查看当天。</p>`;
@@ -339,7 +345,8 @@ function plot(){
  const ds=dates(),wide=cfg.view==='curve',f=primary,yr=cfg.view==='year',n=ds.length,idx=ds.indexOf(sel);
  const w=el.clientWidth,h=wide?(w<500?300:432):88,l=wide?48:10,r=w-12,b=h-20,top=8;
  const same=sharedUnits(),low=Math.min(...series.map(s=>s.min)),high=Math.max(...series.map(s=>s.max));
- const floor=low===high?low-1:low, ceiling=low===high?high+1:high;
+ const single=series.length===1&&['good','mood'].includes(f.id);
+ const floor=single?0:low===high?low-1:low, ceiling=single?(f.id==='good'?100:10):low===high?high+1:high;
  const X=i=>l+(r-l)*i/(n-1),Y=(s,i)=>b-(b-top)*(same?(s.vals[i]-floor)/(ceiling-floor):s.ratio(s.vals[i]));
  let svg=`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="wash" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${f.color}" stop-opacity=".21"/><stop offset="1" stop-color="${f.color}" stop-opacity=".018"/></linearGradient></defs>`;
  const ticks=wide?4:2;
@@ -433,6 +440,7 @@ function showDay(){
  <div class="note"><strong>${clock(cfg.lo)}–${clock(cfg.hi)}</strong>　占用 ${hour(d.v.busy)} · 可用 ${hour(d.v.free)}<br>重叠已合并。全天事项仅标注，${cfg.soft?'已计入':'未计入'}标为空闲的时段。</div>
  <div><h3>可用时段</h3><div class="chips" style="margin-top:9px">${d.gaps.map(p=>`<span class="pill">${spanText(p)} · ${hour((p[1]-p[0])/60)}</span>`).join('')||'无符合时段'}</div></div>
  <div><h3>当天记录 · ${d.ev.length} 条</h3>${eventList(d.ev,true)}</div>
+ ${d.n<=today()?btn('rOpen:'+d.iso,'记录这一天的感受','spark','button soft'):''}
  <div class="section stack"><div class="spread"><h3>计补日修正</h3><span class="small">本月截至当天预估 ${d.v.paid_mtd*cfg.rate} 元</span></div>
  <div class="tabs">${[['auto',d.v.shift?'自动 · 计补':'自动 · 不计'],['1','计补'],['0','不计']].map(([k,t])=>btn('pay:'+k,t,'',String(cfg.pay[d.iso]??'auto')===k?'active':'')).join('')}</div>
  <p class="sub">默认按工作日历里有占用的日期估算，每天 ${cfg.rate} 元。修正仅保存在本机，实际计补请以确认记录为准。</p></div>
@@ -689,13 +697,210 @@ function bindInput(){
  }
 }
 
+const publicSite=true;
+// Daily check-in. The browser demo and personal ratings have separate lifetimes.
+const diaryKey='yluna.goodDay.v1', reviewHost=null;
+let reviewDate=nowISO(),demoBook=Reflection.fresh(),personalBook=Reflection.fresh(),practice=publicSite,unreadable=false;
+function restoreDiary(){
+ try{
+  const raw=reviewHost?atob(window.daybookBase64||''):localStorage.getItem(diaryKey);
+  if(raw)personalBook=Reflection.clean(JSON.parse(raw));
+  if(publicSite&&raw)practice=false
+ }catch{unreadable=true}
+}
+restoreDiary();
+if(publicSite){
+ for(let i=0;i<37;i++){
+  const seed=today()-i,day=dayISO(seed);
+  const q=Math.sin(seed*1.39),a=Math.cos(seed*.43);
+  demoBook.entries[day]={values:[Math.round(7+2*a),Math.round(88+64*q),Math.round(42+28*a),Math.round(7+2*q),i%4===0?0:15+(seed*29)%36],mood:Math.round(6.4+1.7*q+a)}
+ }
+}
+const trial=()=>publicSite&&!imported&&practice;
+const book=()=>trial()?demoBook:personalBook;
+const fromBook=(iso,b=book())=>Reflection.evaluate(b,b.entries[iso]);
+function syncDailyVars(){
+ if(!model)return;
+ const b=book();
+ for(const day of model.days){
+  const r=fromBook(day.iso,b);
+  Object.assign(day.v,{good:r.full,mood:r.mood,rated:+r.complete,logged:+(r.mood!==null)})
+ }
+}
+let waitingBook=null,unsavedDraft=null;
+function commitBook(next){
+ if(trial()){demoBook=next;afterRecord('示例已更新，刷新后复原');return}
+ if(unreadable){flash('无法读取已有记录，本次未覆盖');return}
+ if(reviewHost){
+  if(waitingBook)return;
+  waitingBook=next;reviewHost.postMessage(JSON.stringify(next));return
+ }
+ try{localStorage.setItem(diaryKey,JSON.stringify(next));personalBook=next;afterRecord('已保存在当前浏览器')}
+ catch{flash('浏览器未允许保存，请检查本地存储设置')}
+}
+window.bookAck=ok=>{
+ if(!waitingBook)return;
+ if(ok){personalBook=waitingBook;afterRecord('已保存到这台 Mac')}
+ else flash('保存失败，原记录未更改');
+ waitingBook=null
+};
+function afterRecord(msg){
+ closeModal();syncDailyVars();render();
+ if(unsavedDraft&&page==='review'){
+  const saved=unsavedDraft;unsavedDraft=null;
+  saved.values.forEach((v,i)=>$('#v'+i).value=v??'');
+  reviewActions('rMood',saved.mood===null?undefined:String(saved.mood))
+ }
+ flash(msg)
+}
+function rangeDays(end,n,b=book()){
+ return Array.from({length:n},(_,i)=>{
+  const iso=dayISO(numDay(end)-n+1+i);
+  return {iso,...fromBook(iso,b)}
+ })
+}
+function moodPlot(rows){
+ const x=i=>24+(i/(rows.length-1))*620, y=v=>128-1.09*v;
+ let svg='<svg viewBox="0 0 670 166" role="img" aria-label="最近三十天的完整得分与独立心情分，空白为未填写">';
+ for(const v of [0,50,100])svg+=`<path d="M24 ${y(v)}H644" stroke="#e3e5f1" stroke-dasharray="4 5"/><text x="15" y="${y(v)+4}" text-anchor="end" font-size="10" fill="#737b91">${v/10}</text>`;
+ for(const [prop,scale,color] of [['full',1,'#6554d9'],['mood',10,'#108476']]){
+  let line='',prev=false,points='';
+  rows.forEach((r,i)=>{
+   if(r[prop]===null){prev=false;return}
+   line+=(prev?'L':'M')+x(i)+' '+y(r[prop]*scale)+' ';prev=true;
+   points+=`<circle cx="${x(i)}" cy="${y(r[prop]*scale)}" r="3" stroke="#fff" stroke-width="1" fill="${color}"/>`
+  });
+  svg+=`<path d="${line}" stroke="${color}" fill="none" stroke-width="2.5" stroke-linejoin="round"/>${points}`
+ }
+ rows.forEach((r,i)=>{
+  const label=r.iso.slice(5).replace('-','/');
+  svg+=`<g class="r-point" data-review-day="${r.iso}"><title>${label} · 得分 ${r.full??'—'} · 心情 ${r.mood??'—'}</title><rect x="${x(i)-10.5}" y="5" width="21" height="132" rx="5" fill="transparent"/></g>`;
+  if(i%6===0||i===29)svg+=`<text x="${x(i)}" y="155" text-anchor="middle" font-size="12" fill="#72788c">${label}</text>`
+ });
+ return svg+'</svg>'
+}
+function reviewWindow(iso){
+ if(publicSite&&!imported&&!trial())return null;
+ const next=model?.byISO[iso];if(!next)return null;
+ if(next.ev.length===0)return {hasData:false};
+ return next
+}
+function reviewPage(){
+ const b=book(),todayISO=nowISO(),night=reviewDate===todayISO,record=b.entries[reviewDate],rows=rangeDays(reviewDate,30),obs=Reflection.compare(rows);
+ const viewDate=new Date(reviewDate+'T00:00:00Z');
+ const label=`${viewDate.getUTCMonth()+1} 月 ${viewDate.getUTCDate()} 日 · 周${DOW[(viewDate.getUTCDay()+6)%7]}`;
+ const historical=record?.values||Array(5).fill(null);
+ const group=trial()?'虚构示例':reviewHost?'保存在这台 Mac':'保存在此浏览器';
+ const entry=`<div class="r-entry">
+ <div class="spread"><div><h2>${night?'今天过得怎么样？':'那天过得怎么样？'}</h2><p class="small">${label}</p></div><span class="badge">${record?'已记录':'待记录'}</span></div>
+ <div class="r-moodtop spread"><label>心情 · 单独记录，不计入总分</label>${btn('rUnset','不填','','text')}</div>
+ <div class="r-mood">${Array.from({length:11},(_,i)=>btn('rMood:'+i,i,'',record?.mood===i?'picked':'',`aria-label="心情 ${i} 分" aria-pressed="${record?.mood===i}"`)).join('')}</div>
+ <div class="spread tiny"><span>低落</span><span>平常</span><span>愉快</span></div>
+ <div class="r-fields">${Reflection.names.map((name,i)=>{
+  const ten=Reflection.limits[i]===10,target=ten?'0–10 分':'目标 '+b.goals[i]+' 分钟';
+  return `<label class="r-field"><span class="r-name">${name}<small>${target} · 权重 ${b.weights[i]}%</small></span><input id="v${i}" type="number" min="0" max="${Reflection.limits[i]}" step="1" inputmode="numeric" placeholder="未填" value="${historical[i]??''}"><span class="small">${ten?'分':'分钟'}</span></label>`
+ }).join('')}</div>
+ <p class="sub">填实际感受和用时。可以只记心情，空白跳过，填 0 表示确实为零。</p>
+ <p id="rError" role="alert" class="error"></p>
+ <div class="spread">${record?btn('rDelete','删除当天记录','','text'):btn('rWeights','调权重和目标','gear','text')}${btn('rSave',trial()?'试算示例':'保存记录','ok','button primary')}</div></div>`;
+ const suggested=night?reviewWindow(dayISO(today()+1)):null;
+ const stateButton=publicSite&&!imported?`<div class="tabs r-switch">${btn('rMode:demo','看示例','',trial()?'active':'')}${btn('rMode:own','我的记录','',trial()?'':'active')}</div>`:'';
+ const note=trial()?'这里的分数和日程均为虚构。切到「我的记录」就能从空白开始。':reviewHost?'记录保存在你的 Mac 上。日历只提供安排参考，晚间回顾使用已保存的评分。':publicSite?'你主动保存的分数只留在当前浏览器。不会上传，也不会同步到 Mac 版或晚间推送。':'本页和 Mac 应用各自保存。要让晚间回顾用到你的记录，请在 Mac 应用填写。';
+ const prev=dayISO(numDay(reviewDate)-1),next=dayISO(numDay(reviewDate)+1);
+ make($('#main'),`<div class="spread toolbar wrap"><h1>美好的一天</h1>${stateButton}</div>
+ <div class="spread wrap r-datebar"><div class="group">${ib('rDate:'+prev,'left','前一天','',prev<'1970-01-01')}<input type="date" id="rDate" min="1970-01-01" max="${todayISO}" value="${reviewDate}" aria-label="记录日期">${ib('rDate:'+next,'right','后一天','',night)}${btn('rDate:'+todayISO,'今天')}</div><span class="small inline">${icon('lock',13)}${group}</span></div>
+ ${unreadable&&!trial()?'<div class="note warn">无法读取旧记录。为保护已有数据，当前暂停保存。</div>':''}
+ <div class="r-layout"><section class="panel pad">${entry}</section>
+ <div class="stack"><section class="panel r-score"><div class="spread"><div class="grow"><p class="r-caption" id="rCaption"></p><div class="r-figure"><span id="rTotal"></span><small> / 100</small></div><span id="rCoverage"></span></div>
+ <div class="r-gauge"><svg viewBox="0 0 114 114" aria-hidden="true"><circle cx="57" cy="57" r="49" stroke="#ffffff26" fill="none" stroke-width="9"/><circle id="rArc" cx="57" cy="57" r="49" fill="none" stroke="#90edd0" stroke-width="9" stroke-linecap="round" pathLength="100" transform="rotate(-90 57 57)"/></svg><div><strong id="rFeeling"></strong><br>心情 / 10</div></div>
+ </div><div class="r-navigation spread">${btn('rWeights','权重与目标','gear','') }${btn('rHeat','看全年得分 '+icon('up',14),'','')}</div></section>
+ <section class="panel pad r-nudge"><div class="spread"><h3 class="inline">${icon('spark')}${night?'明天试一件小事':'回看这一天'}</h3><span class="small">${trial()?'示例':night&&suggested?.hasData!==false&&suggested?'日历参考':'个人记录'}</span></div><p id="rNudge"></p></section>
+ <section class="panel pad r-trend"><div class="spread wrap"><h3>近 30 天</h3><div class="inline small">${dot('#6554d9')}得分 ÷ 10　${dot('#108476')}心情</div></div>
+ <div class="r-plot">${moodPlot(rows)}</div><p class="sub">${obs.observation}</p>
+ <div class="r-hint">只比较填齐正权重项目的日子。改权重会重新计算历史得分。</div>
+ </section></div></div>
+ <footer class="small">${note}</footer>`);
+ $('#rDate').onchange=e=>{if(e.target.value&&e.target.checkValidity()){reviewDate=e.target.value;reviewPage()}};
+ $$('.r-fields input').forEach(el=>el.oninput=paintRating);
+ $$('.r-point').forEach(el=>el.onclick=()=>{reviewDate=el.dataset.reviewDay;reviewPage()});
+ paintRating()
+}
+function readRating(){
+ const m=$('.r-mood .picked'),mood=m?+m.textContent:null;
+ const values=Reflection.names.map((_,i)=>{
+  const el=$('#v'+i);if(!el.checkValidity())throw Error(Reflection.names[i]+'请填 0 到 '+Reflection.limits[i]+' 的整数');
+  return el.value===''?null:+el.value
+ });
+ return {mood,values}
+}
+function paintRating(){
+ let r;
+ try{r=readRating();$('#rError').textContent=''}catch(e){$('#rError').textContent=e.message;$('#main [data-a="rSave"]').disabled=true;return}
+ const b=book(),v=Reflection.evaluate(b,r);
+ $('#rTotal').textContent=v.score??'—';
+ $('#rCaption').textContent=v.complete?'当日得分':v.used?'部分估分 · 按已填权重折算':'记录后显示得分';
+ $('#rCoverage').textContent=`已填 ${v.used} / ${b.weights.filter(Boolean).length} 项　·　覆盖 ${v.coverage}% 权重`;
+ $('#rArc').setAttribute('stroke-dasharray',`${(v.mood||0)*10} 100`);$('#rArc').style.opacity=v.mood?1:0;
+ $('#rFeeling').textContent=v.mood??'—';
+ const next=reviewWindow(dayISO(today()+1)),a=Reflection.advise(b,r,next,numDay(reviewDate));
+ $('#rNudge').textContent=reviewDate!==nowISO()?(v.complete&&v.mood!==null?`那天你给心情打了 ${v.mood} 分，模型折合 ${(v.score/10).toFixed(1)} 分。想想有什么细节是这五项没记下来的。`:'可以补记那天的感受。记不清的项目留空就好。'):
+  (a.span?spanText(a.span)+'　':'')+(a.focus&&(a.span||!next)?'从「'+a.focus+'」开始。':'')+a.action;
+ $('#main [data-a="rSave"]').disabled=(!trial()&&unreadable)||(r.mood===null&&!r.values.some(z=>z!==null))
+}
+function showWeights(){
+ const b=book();
+ show('权重与目标',`<p class="sub">五项权重合计 100%。按自己在意的程度调整，权重为 0 的项不参与计算。目标时长只是可改的个人偏好。</p>
+ <div class="r-wline small"><span>项目</span><span>权重 %</span><span>目标分钟</span></div>
+ ${Reflection.names.map((n,i)=>`<div class="r-wline"><label for="w${i}">${n}</label><input type="number" id="w${i}" min="0" max="100" value="${b.weights[i]}">${Reflection.limits[i]===10?'<span class="small">按 10 分制</span>':`<input type="number" aria-label="${n}目标分钟" id="g${i}" min="1" max="1440" value="${b.goals[i]}">`}</div>`).join('')}
+ <div class="note">感受分乘 10，时长按目标完成比例换算，最高 100 分。未填项不参与分母，部分估分不进入全年图。心情分始终独立。<br><strong id="weightSum"></strong></div><div id="weightError" class="warn"></div>`,btn('rReset','恢复默认','','text')+btn('rSet','保存设置','','button primary'));
+ const sumWeights=()=>$('#weightSum').textContent='权重合计 '+sum(Reflection.names.map((_,i)=>+$('#w'+i).value))+'%';
+ $$('.r-wline input').forEach(el=>el.oninput=sumWeights);sumWeights()
+}
+function reviewActions(action,arg){
+ const b=book();
+ if(action==='rDate'||action==='rMode'){
+  if(action==='rDate')reviewDate=arg;else practice=arg==='demo';
+  syncDailyVars();reviewPage();return
+ }
+ if(action==='rMood'||action==='rUnset'){
+  $$('.r-mood button').forEach(el=>{const yes=el.textContent===arg;el.classList.toggle('picked',yes);el.setAttribute('aria-pressed',String(yes))});paintRating();return
+ }
+ if(action==='rSave'){
+  unsavedDraft=null;
+  const newBook=structuredClone(b);
+  newBook.entries[reviewDate]=readRating();commitBook(newBook);return
+ }
+ if(action==='rDelete')return show('删除记录',`<p>删除 ${reviewDate} 的心情和五项记录？</p>`,btn('close','取消')+btn('rConfirm','删除','','button primary'));
+ if(action==='rConfirm'){const x=structuredClone(b);delete x.entries[reviewDate];commitBook(x);return}
+ if(action==='rWeights')return showWeights();
+ if(action==='rReset'){
+  const x=Reflection.fresh();x.weights.forEach((v,i)=>{$('#w'+i).value=v;if($('#g'+i))$('#g'+i).value=x.goals[i]});$('#w0').oninput();return
+ }
+ if(action==='rSet'){
+  const weights=Reflection.names.map((_,i)=>+$('#w'+i).value),goals=Reflection.names.map((_,i)=>$('#g'+i)?+$('#g'+i).value:10);
+  if(sum(weights)!==100||$$('.r-wline input').some(x=>!x.checkValidity()||!x.value))return $('#weightError').textContent='请填写整数，权重合计 100%，目标为 1–1440 分钟。';
+  try{unsavedDraft=readRating()}catch{unsavedDraft=null}commitBook({...b,weights,goals});return
+ }
+ if(action==='rHeat'){
+  if(!model?.byISO[reviewDate])return flash('本页日历不覆盖该日期');
+  picked=reviewDate;sel=model.byISO[picked];cfg.view='year';cfg.extras=[];apply('good')
+ }
+}
+
+
 function navigate(target){
+ if(publicSite&&location.hash==='#good-day'&&target!=='review')history.replaceState(null,'',location.pathname+location.search);
  page=target;closeModal();render();window.scrollTo(0,0)
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-a]');if(!b||b.disabled)return;
  const [action,arg]=b.dataset.a.split(':');
- if(['home','library','find'].includes(action)&&data)return navigate(action);
+ if(['home','library','find','review'].includes(action)&&data){
+  if(action==='review')reviewDate=nowISO();
+  return navigate(action)
+ }
+ if(action==='rOpen'){reviewDate=arg;navigate('review');return}
+ if(/^r[A-Z]/.test(action))return reviewActions(action,arg);
  switch(action){
   case 'close':return closeModal();
   case 'help':return guide();
@@ -745,6 +950,8 @@ $('#modal').addEventListener('click',e=>{
  if(e.target===e.currentTarget&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))closeModal()
 });
 
+if(location.hash==='#good-day')page='review';
+window.addEventListener('hashchange',()=>{if(location.hash==='#good-day')navigate('review')});
 rebuild();
 render();
 })();
