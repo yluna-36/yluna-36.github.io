@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#101529">
+<title>一口汽水之后 · 生盐诺亚 | YLUNA 项目实验室</title>
+<meta name="description" content="窗外下雪了。和诺亚碰个杯，再看看杯沿后面那对小眼睛。冬夜里的《蔚蓝档案》同人短片，含原声和中文字幕。">
+<link rel="stylesheet" href="./film.css">
+<script src="./player.js" defer></script>
+</head>
+<body>
+<main>
+  <nav class="trail" aria-label="当前位置">
+    <a href="../../">项目实验室</a><span aria-hidden="true">/</span>
+    <a href="../">综合尝试</a><span aria-hidden="true">/</span>
+    <a href="../#web">网站与视觉</a>
+  </nav>
+  <header>
+    <div>
+      <p class="eyebrow"><svg viewBox="0 0 54 15" width="46" height="14" aria-hidden="true"><ellipse cx="27" cy="7.5" rx="25" ry="6.1"/><path d="M9 8.4Q27 14 45 8.4M14 2.3L10 3.2"/></svg> YLUNA <b>·</b> 冬夜短片</p>
+      <h1>一口汽水之后</h1>
+    </div>
+    <p class="line" id="line">“来，给你留了一杯汽水。”</p>
+  </header>
+  <div class="show">
+    <section class="cinema" aria-label="短片播放器">
+      <div class="frame">
+        <video id="film" controls playsinline preload="none" poster="./cover.webp" width="1920" height="1080" src="./after-sip.mp4" aria-label="生盐诺亚《一口汽水之后》" aria-describedby="line">
+          <a href="./after-sip.mp4">用系统播放器打开</a>
+        </video>
+        <button type="button" id="start" hidden aria-label="播放《一口汽水之后》，有声，约 44 秒">
+          <span class="play"><svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3q0-2 2-1l12 7q1.7 1 0 2L6 18q-2 1-2-1Z"/></svg><span id="verb">播放短片</span></span><span class="time">00:44</span>
+        </button>
+      </div>
+      <div class="bar">
+        <span>原声 <b>·</b> 1080p <b>·</b> 60 帧/秒</span>
+        <button type="button" id="sub" hidden aria-pressed="true">中文字幕</button>
+        <a href="./after-sip.mp4" download="诺亚-一口汽水之后.mp4">下载 MP4 <span aria-hidden="true">↓</span></a>
+      </div>
+      <p id="message" role="status"></p>
+    </section>
+    <section class="chapters" id="chapters" aria-labelledby="jump" hidden>
+      <h2 id="jump">跳到这一幕 <span aria-hidden="true">✦</span></h2>
+      <ol>
+        <li><button type="button" data-at="0" aria-current="true"><i></i><span>窗边的座位</span><time datetime="PT0S">00:00</time></button></li>
+        <li><button type="button" data-at="5.6"><i></i><span>碰一下吧</span><time datetime="PT5.6S">00:06</time></button></li>
+        <li><button type="button" data-at="8.6"><i></i><span>只喝一口</span><time datetime="PT8.6S">00:09</time></button></li>
+        <li><button type="button" data-at="12.4"><i></i><span>小小的诺亚</span><time datetime="PT12.4S">00:12</time></button></li>
+        <li><button type="button" data-at="27.4"><i></i><span>一团新雪</span><time datetime="PT27.4S">00:27</time></button></li>
+        <li><button type="button" data-at="36.4"><i></i><span>今天过得好吗</span><time datetime="PT36.4S">00:36</time></button></li>
+      </ol>
+    </section>
+  </div>
+  <footer>
+    <p>生盐诺亚 <b>·</b> 《蔚蓝档案》非官方同人动画</p>
+    <time datetime="2026-12-30">2026.12.30</time>
+  </footer>
+</main>
+</body>
+</html>
