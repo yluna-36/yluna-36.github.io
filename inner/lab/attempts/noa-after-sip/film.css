@@ -54,3 +54,46 @@ footer{justify-content:space-between;margin-top:clamp(1rem,2.5vh,2.2rem);border-
 @media(max-width:970px){main{width:min(92%,840px)}.show{grid-template-columns:1fr}ol{grid-template-columns:repeat(3,1fr);gap:.6rem}li button{display:grid;grid-template-columns:1fr auto;gap:.32rem;padding:.38rem;font-size:.85rem}li i{grid-column:1/-1}li span{padding-left:.08rem}}
 @media(max-width:650px){header{align-items:flex-start;flex-direction:column;gap:.5rem;margin:.8rem 0 1rem}.line{font-size:.9rem;margin-left:-.45em}main{padding-top:.68rem}.trail{gap:.45rem;font-size:.8rem}ol{grid-template-columns:repeat(2,1fr);gap:.45rem}.frame{border-radius:.72rem}.bar{gap:.57rem;font-size:.76rem}.bar a{gap:.32rem}.play{font-size:.83rem;padding:.63em 1.18em}.time{font-size:.78rem}.show{gap:1rem}footer{gap:.4rem}li time{font-size:.71rem}}
 @media(max-width:369px){.bar{gap:.4rem;font-size:.71rem}.bar b{padding:0}li button{padding:.28rem;font-size:.77rem;gap:.2rem}.time{display:none}}
+/* The invitation is part of the player, before the chapters on phones. */
+.playGame{isolation:isolate;position:relative;display:grid;grid-template-columns:clamp(124px,17vw,215px) minmax(0,1fr) auto;align-items:center;gap:clamp(14px,1.55vw,24px);margin-top:12px;padding:16px clamp(15px,1.8vw,26px) 16px 17px;border-radius:16px;border:1px solid #aab2df32;background:radial-gradient(ellipse 45% 140% at 10% 0,#3745776b,transparent),linear-gradient(117deg,#1c2548,#201e39 64%,#382336);box-shadow:0 12px 30px #0709181c;scroll-margin-top:16px;transition:border-color .18s,background-color .18s}
+.playGame:hover,.playGame:focus-visible{text-decoration:none;border-color:#e8ceae9c}
+.instants{display:block;transform:rotate(-2deg);border-radius:9px;overflow:hidden;box-shadow:0 5px 13px #060a1f55,0 0 0 1px #ffdec952}
+.instants img{width:100%;height:auto;display:block}
+.invitation{display:grid;gap:2px;align-content:center}
+.season{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.17em;color:#a8dffc}
+.season i{height:3px;width:3px;background:currentColor;transform:rotate(45deg)}
+#gameTitle{font:600 clamp(21px,1.6vw,26px)/1.6 "Songti SC",SimSun,serif;letter-spacing:.095em;color:#ffe5c7}
+#gameText,.afterword{font-size:clamp(12px,.95vw,14px);color:#e7e4f5;line-height:1.6}
+.afterword{color:#c8c6e0}
+#gameAction{justify-self:end;justify-content:center;align-items:center;display:flex;gap:10px;min-height:46px;padding:0 20px;color:#40222b;background:linear-gradient(118deg,#ffeac7,#ffc797);font-size:14px;font-weight:600;letter-spacing:.04em;border-radius:25px;white-space:nowrap;box-shadow:0 4px 25px #fa946019}
+#gameAction svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+@media(hover:hover){.playGame:hover #gameAction{background:#ffebc9}}
+@media(min-width:971px) and (max-width:1130px){.playGame{grid-template-columns:145px minmax(0,1fr) auto;padding:13px;gap:14px}#gameAction{padding:0 14px}}
+@media(max-width:715px){
+ .playGame{grid-template-columns:minmax(0,1fr) minmax(116px,34%);gap:10px 13px;padding:15px 13px 13px;border-radius:13px;margin-top:8px}
+ .instants{grid-row:1;grid-column:2;transform:rotate(2deg);align-self:center}
+ .invitation{display:contents}
+ .season,#gameTitle{grid-column:1;grid-row:1;align-self:center}
+ .season{margin-bottom:32px;font-size:10.7px}
+ #gameTitle{margin-top:18px;font-size:clamp(20px,5.7vw,27px)}
+ #gameText,.afterword{grid-column:1/-1;font-size:13px;line-height:1.55}
+ .afterword{margin-top:-8px}
+ #gameAction{grid-column:1/-1;width:100%;min-height:44px;border-radius:10px}
+}
+@media(max-width:370px){#gameText,.afterword{font-size:12px}.playGame{gap:9px;padding:12px}.instants{transform:none}.season{letter-spacing:.1em}}
+
+@media(min-width:971px) and (min-height:660px) and (max-height:955px){
+ main{width:min(1280px,93%,max(896px,calc(206svh - 498px)));padding-top:.62rem}
+ header{margin:.25rem 0 .82rem}
+ h1{font-size:clamp(1.95rem,4.55svh,2.72rem);margin-top:.22rem}
+ .bar{margin-top:2px}
+ .playGame{grid-template-columns:clamp(132px,19%,186px) minmax(0,1fr) auto;gap:16px;padding:11px 16px 11px 12px;margin-top:6px}
+ #gameTitle{font-size:21px;line-height:1.4}
+ .invitation{gap:1px}
+ #gameText,.afterword{font-size:13px}
+}
+@media(min-width:971px) and (min-height:660px) and (max-height:744px){
+ .playGame{grid-template-columns:137px minmax(0,1fr) auto;padding:9px 12px;gap:13px}
+ #gameText,.afterword{font-size:12px}
+ #gameAction{padding:0 14px}
+}
