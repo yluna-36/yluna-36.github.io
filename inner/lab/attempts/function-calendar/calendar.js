@@ -95,7 +95,10 @@ function slots(model,opt,first=today(),fromMinute=nowMin()){
    candidates.push({day,chunk,costs,conflicts,notes:sum(chunk.map(q=>q.v.allday)),disagree:chunk.filter(q=>q.v.shift!==q.v.wd)});
   }else{
    if(opt.which==='wk'&&!day.weekend||opt.which==='wd'&&day.weekend||opt.which==='off'&&day.v.shift)continue;
-   if(opt.filter&&!opt.filter(day.v))continue;
+   if(opt.filter){
+    try{if(!opt.filter(day.v))continue}
+    catch(e){const m=/^变量 (\w+) 必须是有限数值$/.exec(e.message);if(m&&day.v[m[1]]===null)continue;throw e}
+   }
    const start=Math.max(opt.lo,day.n===first?fromMinute:0);
    if(start>=opt.hi)continue;
    const spans=gaps(day.seg,start,opt.hi).filter(([a,b])=>b-a>=opt.len);
@@ -112,6 +115,7 @@ const variables={
  weekend:'周六或周日为 1',dow:'星期一到日为 1–7',t:'距自选起点的天数，起点为 0',d:'月内日号',m:'月份',y:'年份',doy:'年内日序',pi:'圆周率 π',p:'可调参数'
 };
 Object.assign(variables,{good:'完整美好得分 0–100，缺失时先判断 rated',mood:'独立心情分 0–10，缺失时先判断 logged',rated:'五项中正权重项目均已填为 1',logged:'已填心情为 1'});
+Object.assign(variables,ReminderStats.variables);
 const presets=[
  ['good','美好得分','good','分','#6554d9','只显示填齐有效项目的日期，缺失留空。'],
  ['mood','心情记录','mood','分','#108476','独立记录的心情，按 0–10 分显示。'],
@@ -129,6 +133,7 @@ const presets=[
  ['sleep','睡眠记录','sleep','h','#7156a1','按日界裁开跨夜记录。零值也可能是缺少记录。'],
  ['compound','复利实验','10000 * (1 + 0.0002)^t','元','#137f8d','假设本金一万、日增 0.02% 的数学示例。']
 ].map(([id,name,expr,unit,color,desc])=>({id,name,expr,unit,color,desc}));
+presets.push(...ReminderStats.presets);
 const artDefs=[
  ['潮汐叠加','sin(2*pi*t/p) + 0.42*cos(2*pi*t/7)'],
  ['拍频','2*sin(2*pi*t/8)*cos(2*pi*t/p)'],
@@ -142,6 +147,7 @@ function art(day){const i=(day.n+2)%artDefs.length;const [name,expr]=artDefs[i];
 
 const $=q=>document.querySelector(q), $$=q=>Array.from(document.querySelectorAll(q));
 const paths={
+ checks:'M10 6H21M10 12H21M10 18H21M3 5L4.5 6.5L7 3.5M3 11L4.5 12.5L7 9.5M3 17L4.5 18.5L7 15.5',
  cal:'M5 5H19Q21 5 21 7V19Q21 21 19 21H5Q3 21 3 19V7Q3 5 5 5ZM7 3V7M17 3V7M3 10H21M8 14H9M13 14H14M8 17H9',
  find:'M11 19A8 8 0 1 0 11 3A8 8 0 1 0 11 19M17 17L21 21M11 7V11L14 13',
  lib:'M4 4H10V10H4ZM14 4H20V10H14ZM4 14H10V20H4ZM14 14H20V20H14Z',
@@ -201,7 +207,8 @@ function rebuild(){
  save();
 }
 function compute(f,ds,strict=false){
- const fn=Formula.compile(f.expr),vals=ds.map(d=>{try{const x=fn(d.v);if(Math.abs(x)>1e12)throw Error('超出显示范围');return x}catch(e){if(strict)throw Error(d.iso+' · '+e.message);return null}});
+ const fn=Formula.compile(f.expr),vals=ds.map(d=>{try{const x=fn(d.v);if(Math.abs(x)>1e12)throw Error('超出显示范围');return x}catch(e){const missing=/^变量 (\w+) 必须是有限数值$/.exec(e.message);
+   if(strict&&!(missing&&Object.hasOwn(d.v,missing[1])&&d.v[missing[1]]===null))throw Error(d.iso+' · '+e.message);return null}});
  const good=vals.filter(Number.isFinite),min=good.length?Math.min(...good):0,max=good.length?Math.max(...good):0;
  const ratio=x=>x===null?0:f.id==='good'?x/100:f.id==='mood'?x/10:min===max?(x===0?0:.6):clamp((x-min)/(max-min),0,1);
  return {...f,vals,min,max,ratio,avg:sum(good)/good.length,missing:vals.length-good.length};
@@ -219,11 +226,12 @@ function strip(segs,lo,hi,title=''){
  return `<span class="strip" title="${esc(title)}">${segs.map(([a,b])=>`<b style="left:${(a-lo)*100/(hi-lo)}%;width:${(b-a)*100/(hi-lo)}%"></b>`).join('')}</span>`
 }
 function top(){
- make($('#nav'),[['home','日历','cal'],['find','找时间','find'],['review','美好的一天','spark'],['library','函数库','lib']].map(([k,n,i])=>btn(k,n,i,page===k?'active':'',!data?'disabled':'')).join(''));
+ make($('#nav'),[['home','日历','cal'],['find','找时间','find'],['reminders','提醒事项','checks'],['review','美好的一天','spark'],['library','函数库','lib']].map(([k,n,i])=>btn(k,n,i,page===k?'active':'',!data&&!['home','reminders','review'].includes(k)?'disabled':'')).join(''));
  make($('#status'),btn('source',(imported?'本地快照':'示例日程')+icon('down',13),'','data-mode'+(imported?' local':''))+ib('settings','gear','计算设置','')+ib('help','help','使用说明'))
 }
 function render(){
  top();
+ if(page==='reminders')return taskPage();
  if(page==='review')return reviewPage();
  if(page==='find') return findPage();
  if(page==='library')return libraryPage();
@@ -251,7 +259,7 @@ function mapView(ds){
  let legend=`<div class="legend small spread"><span class="inline">${cfg.view==='month'?`<i class="linekey"></i>占用 · ${clock(cfg.lo)}–${clock(cfg.hi)}`:'颜色按全年数值映射'}</span><span class="inline">${value(scoreMetric?0:f.min,f.unit,true)}<span class="scale">${[0,.26,.46,.66,.84,1].map(t=>`<i style="background:${tint(f.color,t,.063)}"></i>`).join('')}</span>${value(scoreMetric?(f.id==='good'?100:10):f.max,f.unit,true)}</span></div>`;
  const stats=`<div class="statsline"><span>最低 <b>${value(f.min,f.unit)}</b></span><span>平均 <b>${value(f.avg,f.unit)}</b></span><span>最高 <b>${value(f.max,f.unit)}</b></span></div>`;
  const graph=`<div class="chartbox" id="plot"><div class="tip"></div></div>`;
- if(cfg.view==='curve')return keys+stats+graph+`<p class="small">${!sharedUnits()?'单位不同，各曲线按当月的最低和最高值缩放至 0–100%。':'横轴为日期，纵轴为函数值。相同单位的曲线共用刻度。'}点击曲线查看当天。</p>`;
+ if(cfg.view==='curve')return keys+stats+graph+`<p class="small">${!sharedUnits()?'不同单位按比例显示。心情按 0–10 分，美好得分按 0–100 分，其余按本月范围缩放。':'横轴为日期，纵轴为函数值。相同单位的曲线共用刻度。'}点击曲线查看当天。</p>`;
  if(cfg.view==='surface')return `<div class="spread wrap"><span class="small">全年主函数 · 横向为日期，纵深为月份</span>${btn('reset3d','复位','refresh','text')}</div><div class="chartbox"><canvas id="terrain" aria-label="全年三维柱面，拖动旋转，点击选日"></canvas><div class="tip"></div></div>${legend}<p class="small">拖动旋转，点柱子选日。柱高按全年极差缩放，空位为当月没有的日期。${series.length>1?'附加图层在曲线中对比。':''}</p>`;
  if(cfg.view==='year')return `<div class="ygrid">${Array.from({length:12},(_,j)=>{
   const month=model.months[ym(sel.y,j+1)];
@@ -289,6 +297,7 @@ function details(){
  ${strip(d.inside,cfg.lo,cfg.hi,'已占用 '+d.inside.map(spanText).join('、'))}
  <div class="timecap">${[0,1,2,3].map(i=>'<span>'+at(Math.floor(cfg.lo+(cfg.hi-cfg.lo)*i/3))+'</span>').join('')}</div>
  <div class="avail">${icon('clock',16)}最长空档<b>${spanText(d.best)}</b></div>
+ ${taskLine(d)}
  ${pay?`<p class="note">计补预估 · ${v.paid_mtd} 天 × ${cfg.rate} 元<br>${btn('details','修正当天计补','edit','text')}</p>`:
  `<div class="spread"><h3>日程占用</h3><span class="small">重叠只计一次</span></div><div class="evlist">${eventList(vis)}${relevant.length>3?`<small>另有 ${relevant.length-3} 条占用</small>`:''}${v.allday?`<p class="small">另有 ${v.allday} 条全天标记，未扣时</p>`:''}</div>`}
  ${series.length>1?`<div class="chips" style="margin:10px 0">${series.slice(1).map(s=>`<span class="chip">${dot(s.color)}${esc(s.name)} ${value(s.vals[i],s.unit)}</span>`).join('')}</div>`:''}
@@ -430,6 +439,7 @@ function selectDay(iso,change=true){
  if(window.innerWidth<=820)showDay()
 }
 function apply(id){
+ taskUrl();
  if(!lookup(id))return;
  cfg.extras=cfg.extras.map(x=>x===id?cfg.active:x).filter(x=>x!==id);
  cfg.active=id;page='home';save();closeModal();render();window.scrollTo(0,0)
@@ -439,7 +449,7 @@ function showDay(){
  show(md(d)+' · '+wdText(d),`<div class="chips">${series.map(s=>`<span class="chip">${dot(s.color)}${esc(s.name)}　${value(s.vals[i],s.unit)}</span>`).join('')}</div>
  <div class="note"><strong>${clock(cfg.lo)}–${clock(cfg.hi)}</strong>　占用 ${hour(d.v.busy)} · 可用 ${hour(d.v.free)}<br>重叠已合并。全天事项仅标注，${cfg.soft?'已计入':'未计入'}标为空闲的时段。</div>
  <div><h3>可用时段</h3><div class="chips" style="margin-top:9px">${d.gaps.map(p=>`<span class="pill">${spanText(p)} · ${hour((p[1]-p[0])/60)}</span>`).join('')||'无符合时段'}</div></div>
- <div><h3>当天记录 · ${d.ev.length} 条</h3>${eventList(d.ev,true)}</div>
+ ${taskLine(d)}<div><h3>当天记录 · ${d.ev.length} 条</h3>${eventList(d.ev,true)}</div>
  ${d.n<=today()?btn('rOpen:'+d.iso,'记录这一天的感受','spark','button soft'):''}
  <div class="section stack"><div class="spread"><h3>计补日修正</h3><span class="small">本月截至当天预估 ${d.v.paid_mtd*cfg.rate} 元</span></div>
  <div class="tabs">${[['auto',d.v.shift?'自动 · 计补':'自动 · 不计'],['1','计补'],['0','不计']].map(([k,t])=>btn('pay:'+k,t,'',String(cfg.pay[d.iso]??'auto')===k?'active':'')).join('')}</div>
@@ -451,7 +461,7 @@ function source(){
  const counts=Object.entries(data.rows),n=sum(counts.map(([k,v])=>v.length)),active=sum(counts.filter(([k])=>!cfg.off.includes(k)).map(([k,v])=>v.length));
  show('日程来源',`<div class="note"><strong>${imported?'本地快照 · '+data.stamp:'示例日程 · 由浏览器生成'}</strong><br>${data.start} 年 1 月至 ${data.last} 年 12 月 · 共 ${n.toLocaleString()} 条，已启用 ${active.toLocaleString()} 条。${imported?'本页临时使用，重新加载后恢复示例。':'所有安排均为虚构。可以关掉工作或运动，看看空档有什么变化。'}</div>
  <div>${imported?btn('demo','返回示例日程','refresh','button soft'):`<input type="file" id="localFile" accept=".html,.htm" hidden>${btn('openLocal','打开本地快照','cal','button soft')}<p id="fileError" class="warn" role="status"></p>`}
- <p class="sub" style="margin-top:7px">${imported?'本地模式的日程、计补修正和新建函数仅在本次查看时有效。':'可选用函数日历离线版的 HTML 快照。只提取分类和时段等计算数据，不执行文件中的代码，不上传文件。'}</p></div>
+ <p class="sub" style="margin-top:7px">${imported?'本地模式的日程、计补修正和新建函数仅在本次查看时有效。':'可选用函数日历离线版的 HTML 快照。只提取日程时段与提醒汇总等计算数据，不执行文件中的代码，不上传文件。'}</p></div>
  <div><div class="spread"><h3>参与计算的日历</h3>${btn('allSources','全部启用','','text')}</div><div class="sources">${counts.sort((a,b)=>b[1].length-a[1].length).map(([k,rows])=>`<label class="check"><input type="checkbox" value="${k}" ${cfg.off.includes(k)?'':'checked'}>${dot(SOURCE[k][2])}${SOURCE[k][0]} · ${SOURCE[k][1]} <span class="small">${rows.length} 条</span></label>`).join('')}</div></div>
  <div class="section stack">${checkbox('soft','把“显示为空闲”的定时记录也当作占用',cfg.soft)}
  <p class="sub">跨日时段按上海时间拆分，重叠只计一次。全天事项仅作标记。${imported?'调班提示以快照中的标记为准。':'参考工作日按周一至周五计算，示例不含法定假期和调休。'}</p>
@@ -543,7 +553,7 @@ function edit(id,custom){
  show(editable?'编辑函数':old?'基于「'+esc(old.name)+'」新建':'新建函数',
  `<div class="ec" style="grid-template-columns:2fr 1fr">${field('函数名称',`<input id="fname" value="${esc(draft.name)}" maxlength="20">`)}${field('单位（可选）',`<input id="unit" maxlength="4" value="${esc(draft.unit)}" placeholder="h、元、次">`)}</div>
  <div class="field"><label for="expr">每日公式</label><textarea rows="2" spellcheck="false" class="mono" id="expr" maxlength="300">${esc(draft.expr)}</textarea>
- <div class="chips">${['free','busy','gap','work','paid_mtd','weekend','p','t','sin(','if('].map(k=>btn('insert:'+k,k,'','tag mono',`title="${variables[k]||k}"`)).join('')}</div></div>
+ <div class="chips">${['free','busy','gap','done','added','pending','overdue','work','paid_mtd','weekend','p','t','sin(','if('].map(k=>btn('insert:'+k,k,'','tag mono',`title="${variables[k]||k}"`)).join('')}</div></div>
  <div class="row"><label>图层颜色</label>${Array.from(new Set([...colors,draft.color])).map(c=>btn('color:'+c,'','','color'+(c===draft.color?' active':''),`style="background:${c};--c:${c}" aria-label="颜色 ${c}"`)).join('')}</div>
  ${slider(cfg.p)}
  <div id="preview" aria-live="polite"></div>
@@ -669,7 +679,9 @@ function importData(text) {
  for(const [n,mark] of Object.entries(flags)){
   if(!/^\d{1,4}$/.test(n)||+n>=days||![-1,1].includes(mark))invalid()
  }
- return {start,last,stamp,rows,flags}
+ const reminders=row.reminders==null?null:ReminderStats.checked(row.reminders);
+ if(reminders&&(reminders.start!==start+'-01-01'||reminders.rows.length!==days||reminders.current!==stamp.slice(0,10)))invalid();
+ return {start,last,stamp,rows,flags,reminders}
 }
 function setData(snapshot){
  if(!imported)demoState=structuredClone(cfg);
@@ -678,7 +690,8 @@ function setData(snapshot){
  cfg=structuredClone(demoState);
  if(imported){cfg.off=[];cfg.pay={}}
  queries.slot.first=queries.break.first=0;
- page='home';picked='';closeModal();rebuild();render();window.scrollTo(0,0);
+ if(page!=='reminders')page='home';
+ taskDate='';picked='';closeModal();rebuild();render();window.scrollTo(0,0);
  flash(imported?'已在当前页面打开快照':'已返回示例日程')
 }
 function bindInput(){
@@ -720,6 +733,7 @@ const trial=()=>publicSite&&!imported&&practice;
 const book=()=>trial()?demoBook:personalBook;
 const fromBook=(iso,b=book())=>Reflection.evaluate(b,b.entries[iso]);
 function syncDailyVars(){
+ syncTaskVars();
  if(!model)return;
  const b=book();
  for(const day of model.days){
@@ -888,7 +902,125 @@ function reviewActions(action,arg){
 }
 
 
+// Aggregate reminders for the open file only. Never substitute demo data for missing private records.
+const Rem=ReminderStats;
+let taskPack=null,taskDate='',taskTrend='flow',taskError='',taskLoading=false;
+const taskNative=false,taskExample=Rem.checked(exampleReminders(demo.start,demo.last,nowISO()));
+function syncTaskVars(){
+ if(publicSite)taskPack=imported?(data.reminders||null):trial()?taskExample:null;
+ else if(!taskNative)taskPack=data?.reminders?Rem.checked(data.reminders):null;
+ if(!model)return;
+ for(const d of model.days)Object.assign(d.v,Rem.metrics(taskPack,d.iso,taskMinutes(d)))
+}
+function taskMinutes(d){return !d?.ev.length||d.v.allday?null:Math.round(d.v.free*60)}
+function taskLine(d){
+ const v=d.v;if(v.pending==null)return '';
+ const txt=(v.has_reminders?'完成 '+v.done+' 件 · ':'')+'到期未完 '+v.pending+' 件';
+ return btn('tmDate:'+d.iso,txt+icon('right',13),'checks','task-inline')
+}
+function taskUrl(){
+ if(publicSite&&location.hash==='#reminders')history.replaceState(null,'',location.pathname+location.search)
+}
+function taskEmpty(){
+ const head=taskNative?'连接 Apple 提醒事项':publicSite&&imported?'这份快照没有提醒统计':publicSite?'查看提醒事项':'本地快照没有提醒统计';
+ const detail=taskNative?'首次连接需在 macOS 中允许访问提醒事项。这里只统计日期和数量，所有计算都在本机完成。':
+ publicSite?'可打开含提醒事项的离线 HTML 快照。统计仅在当前页面使用，刷新后清除。':'请使用新版 Mac 应用，允许访问提醒事项后查看统计。';
+ const actions=taskNative?btn('tmSync',taskLoading?'正在读取…':'连接提醒事项','refresh','button primary',taskLoading?'disabled':''):
+ publicSite?btn('source','选择数据来源','cal','button primary')+(imported?btn('demo','返回示例日程'):btn('tmDemo','看虚构示例')):btn('home','返回日历');
+ make($('#main'),`<section class="panel hero task-empty"><span class="task-icon">${icon('checks',29)}</span><h1>${head}</h1><p class="muted">${detail}</p><div class="row wrap">${actions}</div><p class="warn" role="status">${esc(taskError)}</p></section>`)
+}
+function taskChart(p){
+ const n=Math.min(14,p.index+1),start=p.index-n+1,rows=p.rows.slice(start,p.index+1),flow=taskTrend==='flow';
+ const hi=Math.max(1,...rows.map(r=>flow?Math.max(r.done,r.added):r.overdue));
+ const days=rows.map((r,i)=>{
+  const date=dayISO(numDay(p.start)+start+i);
+  const title=date+'　'+(flow?'新增 '+r.added+' · 完成 '+r.done:'此前到期未完 '+r.overdue);
+  const bar=(v,c)=>`<i class="${c}" style="height:${100*v/hi}%"></i>`;
+  return btn('tmDate:'+date,`<span class="task-count">${flow?r.done:r.overdue}</span><span class="task-bars">${flow?bar(r.added,'add')+bar(r.done,'finish'):bar(r.overdue,'arrears')}</span><span class="task-x">${date.slice(8)}</span>`,'','task-col'+(date===taskDate?' chosen':''),`title="${title}" aria-label="${title}" aria-pressed="${date===taskDate}"`)
+ }).join('');
+ const totals=flow?dot('#bcb5f5')+' 新增 '+sum(rows.map(r=>r.added))+' 件　'+dot('#168a7a')+' 完成 '+sum(rows.map(r=>r.done))+' 件':dot('#bc5e6e')+' 按每天结束时的积压估算，快照日统计至读取时';
+ return `<section class="panel pad tm-history"><div class="spread wrap"><h2>近 ${n} 天</h2><div class="tabs">${btn('tmTrend:flow','新增与完成','',flow?'active':'')}${btn('tmTrend:old','逾期积压','',flow?'':'active')}</div></div>
+ <div class="tm-summary">${totals}</div>
+ <div class="task-chart" style="--len:${n}">${days}</div>
+ <div class="spread wrap"><p class="sub">点柱形切换日期 · ${dayISO(numDay(p.start)+start)} 至 ${p.current}</p>
+ ${model?.byISO[taskDate]?btn('tmCompare','对照心情与空档','chart','text'):''}</div></section>`
+}
+function taskGuide(){
+ show('提醒事项的统计口径',`<div class="stack">
+ <p>按上海日期分组。完成看勾选日期，新增看创建日期。净增是新增减完成，删除不计入。重复提醒只统计系统当前能读到的实例。</p>
+ <p>到期未完指当天到期且当日结束时仍未勾选。此前逾期只看更早到期的事项。快照当日统计至读取时，未来只显示已知的到期未完数。</p>
+ <p>补做按完成日与到期日相差的天数计算。主动行动率是完成事项中没有设置日期的比例，不能据此判断动机。</p>
+ <p>历史统计按当前可见记录重建。改期、删除和同步状态都可能影响数字。空白表示无法计算。</p>
+ <p class="note">自定义公式可用 <code>done</code>、<code>added</code>、<code>pending</code>、<code>overdue</code> 等变量。例如 <code>done - added</code> 看哪天完成多于新增。</p>
+ </div>`,btn('close','知道了','','button primary'))
+}
+function taskActions(action,arg){
+ if(action==='tmDate'){
+  taskDate=arg;
+  if(page==='reminders')taskPage();else navigate('reminders');
+  return
+ }
+ if(action==='tmTrend'){taskTrend=arg;taskPage();return}
+ if(action==='tmDemo'){practice=true;syncDailyVars();taskPage();return}
+ if(action==='tmHelp')return taskGuide();
+ if(action==='tmSync'&&taskNative)return requestTasks();
+ if(action==='tmCompare'&&model?.byISO[taskDate]){
+  taskUrl();picked=taskDate;sel=model.byISO[picked];cfg.view='curve';cfg.extras=['mood','free'];apply('done');
+  if(!currentMonth().some(d=>d.v.mood!=null))flash('这个月还没记心情，心情曲线暂时留空');
+  return
+ }
+ if(action==='tmCal'&&model?.byISO[taskDate]){
+  taskUrl();picked=taskDate;sel=model.byISO[picked];cfg.view='year';cfg.extras=[];apply(arg)
+ }
+}
+
+function taskPage(){
+ const p=taskPack;
+ if(!p)return taskEmpty();
+ const snapshot=p.current,asOf=snapshot===nowISO(),isExample=p===taskExample;
+ if(!taskDate||taskDate>snapshot||!Rem.rowAt(p,taskDate))taskDate=snapshot;
+ const isLast=taskDate===snapshot,idx=numDay(taskDate)-numDay(p.start);
+ const a=p.rows[idx],current=p.rows[p.index],todayLabel=asOf?'今天':'快照日';
+ const dateTitle=isLast?todayLabel:taskDate.slice(5).replace('-',' 月 ')+' 日';
+ const origin=isExample?'虚构示例':(taskNative?'这台 Mac':'本地快照')+' · '+p.stamp;
+ const prev=dayISO(numDay(taskDate)-1),next=dayISO(numDay(taskDate)+1);
+ const selectedDay=model?.byISO[taskDate],stats=Rem.metrics(p,taskDate,taskMinutes(selectedDay));
+ const head=`<div class="spread wrap toolbar tm-head"><div class="row wrap"><h1>提醒事项</h1><span class="badge">${icon('lock',12)}${origin}</span></div><div class="row">
+ ${publicSite?btn('source',imported?'切换来源':'打开本地快照','cal','button'):taskNative?btn('tmSync',taskLoading?'读取中…':'刷新提醒','refresh','button',taskLoading?'disabled':''):''}
+ ${btn('tmHelp','统计口径','help','button')}</div></div>
+ ${taskError?'<p class="note warn">'+esc(taskError)+'</p>':''}
+ <div class="spread wrap tm-date"><div class="group">${ib('tmDate:'+prev,'left','前一天','',idx===0)}<input id="tmPicker" type="date" min="${p.start}" max="${snapshot}" value="${taskDate}" aria-label="查看提醒日期">
+ ${ib('tmDate:'+next,'right','后一天','',isLast)}${btn('tmDate:'+snapshot,todayLabel)}</div>
+ ${selectedDay?btn('tmCal:done','在日历查看完成量 '+icon('up',15),'','text'):''}</div>`;
+ const split=[['当天到期',a.same,'#89ebd8'],['补做',a.late,'#ffc988'],['提前',a.done-a.same-a.late-a.noDue,'#bbb6ff'],['未设日期',a.noDue,'#f0f1ff']];
+ const finish=`<section class="panel tm-done pad"><div class="spread"><div><p class="tm-title">${dateTitle}完成</p><div class="tm-big" id="tmDone">${a.done}<small>件</small></div></div>
+ <div class="tm-net"><div>新增 <b>${a.added}</b></div><div>净增 <b>${stats.net>0?'+':''}${stats.net}</b></div></div></div>
+ <div class="tm-segments" aria-hidden="true">${split.map(([,n,c])=>`<i style="background:${c};flex:${n}"></i>`).join('')}</div>
+ <div class="tm-legend">${split.map(([label,n,c])=>`<div>${dot(c)}${label}<b>${n}</b></div>`).join('')}</div></section>`;
+ const future=p.open-p.undated-current.overdue-current.pending;
+ const parts=[['此前逾期',current.overdue,'#be5964'],[todayLabel+'到期',current.pending,'#ce8132'],['以后到期',future,'#6455d9'],['未设日期',p.undated,'#269285']];
+ const pending=`<section class="panel pad tm-current"><div class="spread"><h2>未完成 <span id="tmOpen">${p.open}</span></h2><span class="small">截至${isExample?'示例日':p.stamp}</span></div>
+ <div class="tm-groups">${parts.map(([label,n,c])=>`<div><div class="spread"><span>${dot(c)}${label}</span><b>${n}</b></div><div><i style="width:${p.open?100*n/p.open:0}%;background:${c}"></i></div></div>`).join('')}</div>
+ <p class="sub">${todayLabel}到期未完 ${current.pending} 件，含 ${current.recurring} 件重复提醒。未设日期的事项不计入逾期。</p></section>`;
+ const following=dayISO(numDay(snapshot)+1),futureDay=model?.byISO[following],tomorrow=p.rows[p.index+1].pending;
+ const canUse=asOf&&futureDay?.ev.length,marked=canUse&&futureDay.v.allday>0,span=canUse&&Reflection.opportunity(futureDay);
+ const plan=Rem.action(p)||'给自己留一段休息时间。';
+ const note=marked?'有全天标记，请先核对它是否占用时间。':'';
+ const timing=!asOf?'这份快照已过期，重新读取后再决定时段。':!canUse?'暂无这一天的日程参考。':!span?'没有找到连续 15 分钟的空档。':(marked?'若不占用，':'')+'日历空档可选 '+spanText(span)+(tomorrow?'，仅在赶得上截止时间时使用。':'。');
+ const tomorrowCard=`<section class="panel pad tm-next"><div class="spread"><h2>${asOf?'明天先做什么':following}</h2><span class="badge">${tomorrow} 件到期未完</span></div>
+ ${note?'<p>'+note+'</p>':''}${asOf?'<p>'+plan+'</p>':''}<p class="tm-time">${icon('clock',16)}<span>${timing}</span></p>
+ ${futureDay&&asOf?btn('result:'+following,'查看明天的日程 '+icon('right',14),'','text'):''}
+ ${isExample?'<span class="tiny">根据虚构提醒和示例日程生成</span>':''}</section>`;
+ const observations=[['pending','当天到期未完',a.pending,'件'],['overdue','此前逾期',a.overdue,'件'],['delay','补做平均晚',stats.delay,'天'],['initiative','主动行动率',stats.initiative,'%'],['pressure','任务压力',stats.pressure,'%']];
+ const cards=`<section class="panel pad tm-metrics"><div class="spread wrap"><h2>${dateTitle}的指标</h2><span class="small">${selectedDay?'选择指标，查看全年分布':'连接日历后可在全年图上查看'}</span></div><div class="tm-tiles">${observations.map(([id,label,v,u])=>btn('tmCal:'+id,`<span>${label}${selectedDay?icon('up',12):''}</span><b>${value(v,u)}</b>`,'','tm-tile',selectedDay?'':'disabled')).join('')}</div>
+ <p class="sub">任务压力按每件 15 分钟估算，取到期未完与此前逾期所需时间占日历空档的比例。缺少日程、存在全天标记或没有空档时留空。</p></section>`;
+ make($('#main'),head+`<div class="tm-grid">${finish}${pending}${taskChart(p)}${tomorrowCard}${cards}</div>
+ <footer class="small tm-footer">${isExample?'提醒和日程都是虚构示例。':taskNative?'只读统计，未获取提醒标题或备注。':'只读取快照中的汇总数字，不上传文件。'}历史按现有记录回推，删除和改期会影响结果。${p.missingCreated||p.missingDone?'部分记录缺少日期，统计可能不全。':''}</footer>`);
+ $('#tmPicker').onchange=e=>{if(e.target.value&&e.target.checkValidity()){taskDate=e.target.value;taskPage()}}
+}
+
 function navigate(target){
+ if(target!=='reminders')taskUrl();
  if(publicSite&&location.hash==='#good-day'&&target!=='review')history.replaceState(null,'',location.pathname+location.search);
  page=target;closeModal();render();window.scrollTo(0,0)
 }
@@ -899,6 +1031,8 @@ document.addEventListener('click',e=>{
   if(action==='review')reviewDate=nowISO();
   return navigate(action)
  }
+ if(action==='reminders'){taskDate=taskPack?.current||'';return navigate('reminders')}
+ if(/^tm[A-Z]/.test(action))return taskActions(action,arg);
  if(action==='rOpen'){reviewDate=arg;navigate('review');return}
  if(/^r[A-Z]/.test(action))return reviewActions(action,arg);
  switch(action){
@@ -911,7 +1045,7 @@ document.addEventListener('click',e=>{
   case 'openLocal':return $('#localFile').click();
   case 'demo':return setData(null);
   case 'jump':return selectDay(arg);
-  case 'result':cfg.view='month';selectDay(arg);window.scrollTo(0,0);return;
+  case 'result':taskUrl();cfg.view='month';selectDay(arg);window.scrollTo(0,0);return;
   case 'today':return selectDay(nowISO());
   case 'prevDay':case 'nextDay':picked=dayISO(sel.n+(action==='prevDay'?-1:1));sel=model.byISO[picked];render();showDay();return;
   case 'prev':case 'next':{
@@ -950,8 +1084,9 @@ $('#modal').addEventListener('click',e=>{
  if(e.target===e.currentTarget&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))closeModal()
 });
 
+if(location.hash==='#reminders')page='reminders';
 if(location.hash==='#good-day')page='review';
-window.addEventListener('hashchange',()=>{if(location.hash==='#good-day')navigate('review')});
+window.addEventListener('hashchange',()=>{if(location.hash==='#good-day')navigate('review');else if(location.hash==='#reminders')navigate('reminders')});
 rebuild();
 render();
 })();

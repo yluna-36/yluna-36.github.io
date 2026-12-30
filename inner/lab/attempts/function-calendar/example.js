@@ -58,3 +58,38 @@ function exampleCalendar(year) {
   }
   return { start, last, flags: {}, rows };
 }
+
+// Fictional reminder histories, generated without any exported records.
+function exampleReminders(first,last,now) {
+ const start=first+'-01-01',base=Date.UTC(first,0,1),day=86400000;
+ const t=(Date.parse(now+'T00:00:00Z')-base)/day;
+ const rows=Array.from({length:(Date.UTC(last+1,0,1)-base)/day},()=>({
+  added:0,done:0,noDue:0,late:0,lateDays:0,same:0,pending:0,overdue:0,recurring:0
+ }));
+ let open=0,undated=0;
+ function fake(created,deadline,finish,repeat=false){
+  if(created>=0)rows[created].added++;
+  if(finish==null){open++;if(deadline==null)undated++}
+  else{
+   const r=rows[finish];r.done++;
+   if(deadline==null)r.noDue++;
+   else if(deadline===finish)r.same++;
+   else if(deadline<finish){r.late++;r.lateDays+=finish-deadline}
+  }
+  if(deadline==null)return;
+  if(rows[deadline]&&(finish==null||finish>deadline)){
+   rows[deadline].pending++;if(repeat)rows[deadline].recurring++
+  }
+  for(let j=Math.max(deadline+1,0);j<(finish??(t+1));j++)rows[j].overdue++
+ }
+ for(let i=0;i<=t;i++){
+  const count=i===t?6:1+Math.round(3.4+2*Math.sin(i*1.71)+1.4*Math.cos(i*0.41));
+  for(let j=0;j<count;j++){
+   const k=(i*23+j*13)%9,deadline=k<2?null:k<4?i-1-(i+j)%3:k===4?i+1:i;
+   fake(Math.min(i,deadline??i)-(j*5+i)%4,deadline,i)
+  }
+ }
+ for(let j=0;j<18;j++)fake(t-2-j*2,null,null);
+ for(const d of [-3,-1,0,0,0,1,1,3,5,6,10,14])fake(t-3,d+t,null,d===0);
+ return {version:1,start,stamp:now+' 12:00',open,undated,rows,missingCreated:0,missingDone:0}
+}
