@@ -64,220 +64,217 @@ html[data-ready=failed] :is(#tray,.rail,.tools,#talkOpen){pointer-events:none;op
  #shell{padding-bottom:0}
  #talkOpen,#filmBack{min-height:37px}
 }
-/* Guest conversations stay in this window, including on narrow screens. */
-body.atTable{overflow:hidden;overscroll-behavior:none}
-#meet{--win-h:100dvh;--win-top:0px;--plum:#ffcbd7;--mute:#c9c5d9;--pad:25px;
- position:fixed;inset:var(--win-top) 0 auto;margin:max(12px,calc((var(--win-h) - 710px)*.5)) auto 0;
- width:min(1110px,94vw);height:min(710px,calc(var(--win-h) - 24px));max-width:none;max-height:none;
- padding:0;background:#181e34;color:#f8f1ed;border:1px solid #e7cdf532;border-radius:22px;box-shadow:0 23px 100px #05081796;overflow:hidden;font:15px/1.64 var(--sans);user-select:text;-webkit-user-select:text}
-#meet:not([open]){display:none}
-#meet::backdrop{background:#090c1cde}
-#salon{height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(420px,45%);background:linear-gradient(150deg,#252b4b,#171b32)}
-.byWindow{position:relative;min-width:0;overflow:hidden;isolation:isolate}
-#companion{display:block;position:absolute;width:100%;height:100%;object-fit:cover;object-position:50% 38%;inset:0}
-.byWindow::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#130d23b3,transparent 16%,transparent 91%,#0a11294d)}
-.place,#memento{position:absolute;left:24px;z-index:1;letter-spacing:.12em;font-size:13px;text-shadow:0 2px 6px #0b112a}
-.place{top:24px;color:#f5e7cb;display:flex;align-items:center;gap:8px}
-.place i{display:inline-block;width:25px;height:7px;border:1.6px solid #c9edff;border-left-color:#74baff;transform:rotate(-9deg);border-radius:50%}
-#memento{bottom:21px;letter-spacing:.07em}
-.parlor{min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
-.meetHead{flex:none;display:flex;align-items:center;gap:9px;border-bottom:1px solid #DDC8FF24;padding:12px var(--pad);min-height:57px}
-#meetTitle{margin:0 auto 0 0;font:600 22px/1.25 var(--serif);letter-spacing:.08em;color:#ffe7ca}
-#meet button:not(.gold){min-height:40px}
-.meetHead button,.lastRow button{color:var(--mute);font-size:13px;padding:0 6px;gap:4px}
-#goBack svg{width:17px;height:17px;stroke-width:1.7}
-#rules[aria-expanded=true]{color:var(--plum)}
-#thread,#terms{min-height:0;flex:1 1 auto;padding:20px var(--pad) 16px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;overflow-wrap:anywhere}
-#thread:focus-visible,#terms:focus-visible{outline:1px dotted var(--focus);outline-offset:-3px}
-.byline{display:flex;align-items:center;gap:8px;font-weight:600;color:#ffdfbc;margin-bottom:6px;letter-spacing:.05em}
-.byline span{font-size:12px;color:#bdbdd8;font-weight:400}
-.byline .spark{color:var(--plum);font-size:15px}
-#terms{color:#e4dfed}
-#terms h3{font:600 18px/1.4 var(--serif);color:var(--plum);margin:2px 0 16px}
-#terms p{margin:0 0 .95em}
-#understood{color:#ffdcad;text-decoration:underline}
-.turn{margin-top:17px}
-.turn p{white-space:pre-wrap;max-width:100%;word-break:break-word}
-.turn b{display:block;color:#ffcda3;font-size:12px;font-weight:500;letter-spacing:.1em;margin-bottom:3px}
-.turn.you{text-align:right}
-.turn.you b{color:#a8d5f9;text-align:right}
-.turn.you p{color:#f0f6ff;display:inline-block;padding:9px 14px;text-align:left;max-width:94%;border-radius:13px 3px 13px 13px;background:#334361}
-#inking{font-size:14px;color:#cbcae0;margin-top:12px}
-#desk{flex:0 1 auto;max-height:76%;overflow:auto;min-height:0;overscroll-behavior:contain;padding:2px var(--pad) 18px;scrollbar-width:thin}
-.topicCard{padding:7px 15px 12px;margin:3px 0 10px;border-radius:14px;border:1px solid #ffd7c338;background:linear-gradient(144deg,#50314a66,#3c335666)}
-.deckHead,#takeCard,.lastRow{display:flex;align-items:center;gap:10px}
-.deckHead{font-size:13px;color:#ffd8bc;line-height:1.2}
-#drinkDot{display:inline-block;width:15px;height:15px;flex:none}
-#nextCard{margin-left:auto;color:#d4d3ea;gap:4px;font-size:12.5px}
-#nextCard svg{width:14px;height:14px}
-#takeCard{width:100%;white-space:normal;font-size:14.5px;text-align:left;line-height:1.65;color:#fcf4f4;justify-content:space-between}
-#topicAction{font-size:13px;color:var(--plum);padding:6px 10px;white-space:nowrap;border:1px solid #f7aab34a;border-radius:16px}
-#takeCard[aria-pressed=true] #topicAction{background:#ffcad5;color:#382131}
-#permission{display:grid;gap:0}
-#permission label{display:flex;align-items:flex-start;gap:10px;cursor:pointer;min-height:36px;padding:7px 0;font-size:13.5px;color:#eeeaf5}
-#permission input{appearance:auto;accent-color:#ffc4b3;margin:2px 0 0;width:18px;height:18px;flex:none}
-#meet .gold{min-width:72px;min-height:44px;padding:0 20px;font-size:14.5px}
-#connect{width:100%;margin-top:12px}
-#consentNote,#notice{font-size:12px;line-height:1.6;color:var(--mute);margin-top:10px}
-#notice{color:#ffceac}
-#notice:empty{display:none}
-#compose{padding-top:4px}
-.write{display:flex;align-items:stretch;border:1px solid #d8bfc82b;background:#10142cb0;border-radius:15px;padding:6px;gap:4px}
-.write:focus-within{border-color:#a4cdea}
-#draft{border:none;outline:none;display:block;color:#fff5f4;padding:9px 7px;min-width:0;flex:1;margin:0;font:16px/1.42 var(--sans);background:none;resize:none;min-height:44px;user-select:text;-webkit-user-select:text}
-#draft::placeholder{color:#a9a9bd}
-#meet #send{align-self:flex-end;font-size:14px;padding-inline:13px;letter-spacing:.04em}
-.lastRow{justify-content:space-between;margin:4px -4px -6px}
-#withdraw{color:var(--plum)}
-#meet #topicText{display:block}
-#meet button:focus-visible,#meet input:focus-visible{outline-offset:1px}
-@media(max-width:960px){#meet{--pad:19px}#salon{grid-template-columns:minmax(0,1fr) minmax(394px,50%)}}
-@media(max-width:760px),(max-height:540px){
- #meet{--pad:16px;margin:0;inset:var(--win-top) 0 auto;width:100vw;height:var(--win-h);border:none;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
- .meetHead{min-height:48px;padding:4px var(--pad);gap:3px}
- #meetTitle{font-size:19px}
- #thread,#terms{padding:12px var(--pad)}
- #desk{padding-bottom:12px}
- .place,#memento{font-size:11px;left:12px;letter-spacing:.04em}
- .place{top:10px}
- #memento{bottom:10px}
- #permission label,.lastRow button{font-size:13px}
- .byline{font-size:14px;gap:5px;margin-bottom:2px}
- .topicCard{margin:2px 0 7px;padding:0 12px 8px}
- #takeCard{font-size:14px;line-height:1.5}
- #connect{margin-top:9px}
- #consentNote,#notice{margin-top:6px}
- #meet #nextCard{min-height:36px}
- #permission label{font-size:13px;min-height:34px;padding:5px 0}
- #permission input{margin-top:1.5px}
- #goBack span{display:none}
- .meetHead #goBack{width:38px}
- #goBack svg{width:21px;height:21px}
-}
-@media(max-width:760px) and (min-height:541px), (max-width:559px) {
- #salon{grid-template-columns:1fr;grid-template-rows:clamp(125px,min(56vw,calc(var(--win-h) - 481px)),35%) minmax(0,1fr)}
- .connected #salon{grid-template-rows:clamp(100px,min(56vw,calc(var(--win-h) - 415px)),35%) minmax(0,1fr)}
- #companion{object-position:50% 33%}
- #meet #greeting,.turn{font-size:14px}
- #desk{max-height:calc(100% - 108px)}
- #thread{padding-block:9px}
- #meet.shortView #salon,#meet.writing #salon{grid-template-columns:1fr;grid-template-rows:1fr}
- #meet.shortView .byWindow,#meet.writing .byWindow{display:none}
- #meet.writing #desk{max-height:calc(100% - 80px)}
- #meet.writing .meetHead{min-height:38px;padding-block:0}
- #meet.writing #draft{height:48px}
-}
-@media(max-width:760px) and (min-height:541px) and (max-height:650px){
- #meet{--pad:14px}
- #meet #greeting,.turn{font-size:13.5px}
- #meet #thread{padding-block:6px}
- #meet:not(.connected) #salon{grid-template-rows:min(24%,calc(var(--win-h) - 452px)) minmax(0,1fr)}
- #meet.shortView:not(.connected) #salon{grid-template-rows:1fr}
- #meet #consentNote{font-size:11.5px}
-}
-@media(min-width:560px) and (max-height:540px){
- #meet{--pad:14px}
- #salon{grid-template-columns:minmax(0,1fr) min(64%,465px);height:100%}
- #meet:not(.connected) .parlor{display:block;overflow:auto;scrollbar-width:thin}
- #meet:not(.connected) .meetHead{position:sticky;top:0;z-index:3;background:#20243f}
- #meet:not(.connected) #thread,#meet:not(.connected) #desk{max-height:none;overflow:visible}
- #meet #greeting,.turn{font-size:13.5px}
- #meet #thread,#meet #desk{padding-block:6px}
- #consentNote{font-size:11px}
- #meet.writing #draft{height:45px}
- #meet.writing .lastRow{margin-top:0}
- #meet #rules,#meet #goBack,.meetHead{min-height:36px}
- #meet .lastRow button{min-height:36px}
- #meet.connected #desk{max-height:calc(100% - 102px)}
- .place,#memento{display:none}
-}
-@media(max-width:374px){#meet{--pad:12px}#meet #consentNote{font-size:11.5px}#meet #takeCard{font-size:13px}#meet #topicAction{padding:5px 8px}#meet #greeting{font-size:13px}}
-@media(max-height:300px){
- #meet #salon{grid-template-columns:1fr;grid-template-rows:1fr}
- #meet .byWindow{display:none}
- #meet .parlor{display:block;overflow:auto}
- #thread{max-height:120px}
- #desk{max-height:none}
-}
-@media(prefers-reduced-motion:reduce){#meet *{animation:none!important;transition:none!important}}
-/* The topic stays with the greeting. Consent stays after the card. */
-#angles{display:flex;gap:8px;align-items:center;padding:7px 0 12px;border-bottom:1px solid #edcee128;margin-bottom:5px}
-#angles button{flex:1;min-width:0;font-size:14px;color:#dfdbeb;gap:7px;border-radius:10px;border:1px solid transparent}
-#angles button svg{width:16px;height:16px}
-#angles button[aria-pressed=true]{color:#ffe7bf;background:#ffd3a115;border-color:#edcda247}
-#meet:not(.connected) #thread{flex:0 0 auto;max-height:32%;padding-top:clamp(17px,4vh,31px);padding-bottom:22px}
-#meet:not(.connected) #desk{flex:1;max-height:none;display:flex;flex-direction:column}
-#meet:not(.connected) .topicCard{flex:none;margin-top:2px}
-#permission{margin-top:auto;padding-top:14px}
-#permission .privacy{font-size:13px;color:#cac5dc;line-height:1.65;padding:12px 0;border-top:1px solid #cbb5ff24}
-#meet:not(.connected) #takeCard{padding-block:6px;font-size:15px}
-#meet:not(.connected) .deckHead{margin-top:4px}
-#meet:not(.connected) #salon:has(#terms:not([hidden])) .parlor{display:flex}
-#draft{min-height:50px;padding-block:6px}
-@media(min-width:761px) and (min-height:620px){
- #meet:not(.connected) .topicCard{padding:9px 18px 16px}
- #meet:not(.connected) .deckHead{margin-top:12px}
- #meet:not(.connected) #greeting{font-size:16px;line-height:1.85}
- #meet:not(.connected) #takeCard{min-height:61px}
-}
-@media(max-width:760px),(max-height:619px){
- #meet:not(.connected) #thread{padding-block:11px;max-height:none}
- #meet:not(.connected) #desk{display:flex;flex-direction:column;max-height:none}
- #meet:not(.connected) #takeCard{font-size:14px;padding-block:0}
- #meet:not(.connected) .deckHead{margin-top:0}
- #permission{padding-top:0}
- #permission .privacy{padding:7px 0;font-size:12.5px}
- #angles{padding-bottom:6px;margin-bottom:1px}
- #angles button{font-size:13px}
- #meet #angles button{min-height:36px}
- #meet:not(.connected) .topicCard{margin-bottom:7px}
-}
-@media(max-width:760px) and (min-height:651px){
- #meet:not(.connected) #salon{grid-template-rows:clamp(108px,min(78vw,calc(var(--win-h) - 558px)),38%) minmax(0,1fr)}
-}
-@media(max-width:760px) and (min-height:541px) and (max-height:768px),(max-height:619px){
- #meet:not(.connected) #thread{padding-block:6px}
- #meet:not(.connected) #permission .privacy{display:none}
- #meet:not(.connected) #angles{padding-top:4px}
- #meet:not(.connected) #salon{grid-template-rows:max(100px,min(33%,calc(var(--win-h) - 508px))) minmax(0,1fr)}
- #meet:not(.connected) .place,#meet:not(.connected) #memento{display:none}
- #meet:not(.connected) #connect{margin-top:5px}
-}
-@media(min-width:761px) and (max-height:619px),(min-width:560px) and (max-height:540px){
- #meet:not(.connected) #salon{grid-template-rows:1fr}
-}
-@media(max-width:559px){
- #meet.shortView:not(.connected) #salon{grid-template-rows:1fr}
- #meet.shortView:not(.connected) .parlor{display:block;overflow:auto}
- #meet.shortView:not(.connected) .meetHead{position:sticky;top:0;z-index:1;background:#20243f}
-}
-@media(min-width:560px) and (max-height:540px){
- #meet:not(.connected) #thread,#meet:not(.connected) #desk{overflow:visible}
- #meet:not(.connected) .topicCard{margin:0 0 4px;padding-bottom:5px}
- #meet:not(.connected) #angles{padding-block:2px}
- #meet:not(.connected) #angles button{min-height:31px;font-size:12px}
- #meet:not(.connected) #nextCard{min-height:31px}
- #meet:not(.connected) #takeCard{min-height:36px;line-height:1.5;font-size:13px}
-}
-@media(max-height:343px){#meet #connect{margin-top:4px}#meet #consentNote{margin-top:4px}}
 
-/* Leave a view of Noa on the shortest portrait screens. */
-@media(max-width:760px) and (min-height:541px) and (max-height:768px){
- #meet:not(.connected) #salon{grid-template-rows:min(33%,max(100px,calc(var(--win-h) - 471px))) minmax(0,1fr)}
- #meet:not(.connected) #companion{object-position:50% 18%}
+/* The original stage stays mounted in both chapters. Only its controls change. */
+body.atTable{position:fixed;inset:var(--topInset,0px) 0 auto;overflow:hidden;overscroll-behavior:none;display:flex;align-items:flex-start;justify-content:center;min-height:0;height:var(--visibleHeight,100dvh);padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+.atTable #shell{--cream:#ffe6bd;--rose:#ffcbce;--haze:#c4c6dd;--hair:#ffe0db29;--ink:#14182b;
+ display:flex;flex-direction:column;isolation:isolate;min-width:0;max-width:100%;min-height:0;height:auto;margin-top:var(--dateTop,0px);max-height:calc(100% - var(--dateTop,0px));width:var(--dateWidth,900px);padding:0;
+ container-type:normal;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;
 }
-@media(max-width:559px) and (min-height:541px) and (max-height:585px){
- #meet:not(.connected):not(.shortView) #salon{grid-template-rows:max(82px,calc(var(--win-h) - 464px)) minmax(0,1fr)}
- #meet:not(.connected) #companion{object-position:50% 4%}
+.atTable #shell>header,.atTable #tray,.atTable #visit,.atTable .rail,.atTable #line,.atTable #badge,.atTable #toast,
+.atTable #noa,.atTable #leftCup,.atTable #rightCup,.atTable #halo{display:none!important}
+.atTable #view{flex:none;grid-area:auto;align-self:stretch;aspect-ratio:auto!important;min-height:0;height:var(--dateHeight,454px)!important;
+ width:100%;margin:0;background-color:#14182e;border-radius:20px 20px 0 0;box-shadow:none}
+.atTable #pane{aspect-ratio:16/9!important;width:auto!important;height:100%;left:50%;top:0;transform:translateX(-50%)}
+.atTable #world{object-fit:contain;cursor:auto}
+.atTable #view::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#19182e55,transparent 7%),linear-gradient(90deg,#18152920,transparent 12% 88%,#18152920)}
+.atTable #view .edge{box-shadow:inset 0 0 0 1px #ffe7ca49}
+.atTable button,.atTable a{min-height:42px;font-size:14px;line-height:1.35;color:#f6ebee}
+.atTable button:focus-visible,.atTable a:focus-visible,#draft:focus-visible,#diary section:focus-visible{outline:2px solid #aee2ff;outline-offset:-2px}
+.atTable button:disabled{opacity:.53}
+.atTable svg{width:18px;height:18px;pointer-events:none}
+#dateNav{display:flex;align-items:center;justify-content:space-between;padding:0 3px 4px;min-height:48px;flex:none;position:relative}
+#dateNav button{height:44px;min-width:40px;color:#d9dced}
+#dateNav #goBack{padding:0 7px 0 0;gap:4px;font-weight:500;letter-spacing:.03em}
+#goBack svg{width:15px}
+.dateBrand,.dateTools,.nameLine,.deckTools,.diaryHead,.gateHead,.deckHead,.guideActions,#sceneFoot,.pen{display:flex;align-items:center}
+.dateBrand{position:absolute;left:50%;transform:translateX(-50%);gap:11px;white-space:nowrap;color:#fbe7cf}
+.dateBrand svg{width:40px;height:21px;filter:drop-shadow(0 1px 7px #789ad244)}
+.dateBrand h2{font:600 clamp(18px,1.4vw,23px)/1.3 var(--serif);letter-spacing:.12em;margin:0}
+.dateBrand span{padding-left:16px;margin-left:4px;color:#bebed2;font:500 12px/1.12 var(--sans);letter-spacing:.22em;border-left:1px solid #cbb2b557}
+.dateTools{gap:2px}
+#dateNav #voice[aria-pressed=false]{color:#999ab4}
+#dateNav button:hover,.atTable .nameLine button:hover,#cards:hover,#modeSwitch:hover,.diaryHead button:hover{background:#e8d2ed13;color:white}
+#respond{width:24%;height:41%;min-width:54px;z-index:2}
+#cheers{z-index:2;width:16%;height:18%;min-width:44px;min-height:44px;border-radius:38%}
+#cheers span,#cheers span::before,#cheers span::after{opacity:0;animation:none}
+#cheers.call span{animation:pulse 1.9s ease-in-out infinite}
+#cheers.call span::before,#cheers.call span::after{opacity:.94}
+#meet{
+ width:100%;box-sizing:border-box;position:relative;flex:none;isolation:isolate;overflow:visible;
+ background:radial-gradient(ellipse 64% 150% at 82% 100%,#4a304368,transparent),linear-gradient(117deg,#1c203b,#181c32 55%,#211d35);
+ border:1px solid var(--hair);border-top:0;border-radius:0 0 20px 20px;
+ padding:0 clamp(17px,3.1vw,45px) 8px;
 }
-@media(min-width:560px) and (max-height:540px){
- #meet:not(.connected) #desk{padding-bottom:4px}
- #meet:not(.connected) #consentNote{margin-top:4px}
+#meet::before{content:"";position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,#efd4a6a8,transparent)}
+#captionBox{--caption:clamp(17px,1.28vw,22px);padding:3px 0 9px;min-height:94px}
+.nameLine{min-height:35px;gap:8px}
+.nameLine .gem{width:13px;height:13px;stroke:none;fill:var(--cream);filter:drop-shadow(0 0 4px #ffbf916b)}
+.nameLine strong{font:600 16px/1.25 var(--serif);letter-spacing:.12em;color:var(--cream)}
+#sourceMark{color:#c5bed2;font-size:11px;letter-spacing:.09em;padding-left:5px}
+#meet[data-source="answer"] #sourceMark{color:#ade2ff}
+.nameLine i{flex:1;height:1px;margin-left:7px;background:linear-gradient(90deg,#ffdebb29,transparent)}
+.nameLine :is(#nextLine,#replayLine){font-size:12px;gap:3px;height:32px;min-height:32px;min-width:37px;color:#d0cade}
+.nameLine #nextLine{font-variant-numeric:tabular-nums;padding:0 4px}
+.nameLine svg{width:16px;height:16px}
+#dialogue{display:block;white-space:pre-line;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere;word-break:normal;color:#fff6eb;letter-spacing:.035em;font:500 var(--caption)/1.5 var(--sans);min-height:2.9em;text-shadow:0 1px 5px #11122655}
+#desk{position:relative;min-width:0}
+#choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;width:100%}
+#choices button,.deckTools button,.guideActions>*,#watchBar button,.gateHead button,#connect,#localContinue{
+ min-height:44px;border:1px solid #d5cefb32;background:#76689621;color:#fff3ef;letter-spacing:.04em;font-size:14px;font-weight:500;
+ border-radius:11px;white-space:normal;line-height:1.3;padding:4px 7px;
 }
-#meet.writing #draft{height:60px}
-#meet.connected #desk:has(#deck:not([hidden])){scroll-padding:10px}
-#meet #topicText{overflow-wrap:anywhere;text-wrap:pretty}
-#meet:not(.connected) .privacy{letter-spacing:.01em}
-#angles button:disabled{cursor:default}
-#meet:focus-visible{outline-color:var(--focus)}
-
+#choices button::before{content:"";width:5px;height:5px;flex-shrink:0;border:1.1px solid #efcbad99;transform:rotate(45deg);transition:background .16s}
+#choices button.special,#meet #connect,.deckTools #takeCard{background:linear-gradient(113deg,#ffe9c3,#ffc7a0);color:#3a2030;border-color:#ffe3bf;font-weight:600}
+#choices button.special::before{border-color:#864952;background:#864952}
+#choices button:not(:disabled):hover,.deckTools button:hover,#watchBar button:hover,.guideActions>*:hover{color:#ffede2;border-color:#f8c4b6b5;background:#9f566444}
+#choices button:hover::before{background:currentColor}
+#choices button.special:not(:disabled):hover,#connect:not(:disabled):hover,.deckTools #takeCard:not(:disabled):hover{background:#fff0d0;color:#331628}
+#compose{display:flex;align-items:center;gap:8px;margin-top:10px}
+#modeSwitch{flex:none;font-size:13px;font-weight:500;gap:4px;padding:0 11px;color:#ffe3e7;border-radius:11px;background:linear-gradient(135deg,#a3537088,#81435866);border:1px solid #f4afbe66;min-height:44px}
+#modeSwitch[aria-pressed=true]{color:#dbefff;background:#38568155;border-color:#a9d6ff5e}
+#meet[data-mode=ai] .pen{border-color:#a9d6ff66}
+#meet[data-mode=ai] #send:not(:disabled){color:#aee1ff}
+#meet[data-mode=ai] #choices button:not(.special)::before{border-color:#aedaffab}
+#modeSwitch svg{width:14px;height:14px}
+.pen{flex:1;min-width:0;border:1px solid #d8d2fa2e;box-shadow:inset 0 2px 5px #090b183b;background:#0e12266e;border-radius:12px;transition:border-color .14s}
+.pen:focus-within{border-color:#e3bfbdab}
+#draft{min-width:0;resize:none;flex:1;width:100%;padding:10px 14px;min-height:44px;height:44px;max-height:96px;font:400 16px/23px var(--sans);color:#fff6ea;border:none;border-radius:11px;outline:0;background:none;caret-color:#fff0de;user-select:text;-webkit-user-select:text}
+#draft::placeholder{color:#adb0ca;font-size:14px;opacity:1}
+#draft:focus-visible{outline:0}
+#cards,#send{width:44px;height:44px;color:var(--cream);border:none}
+#send svg{width:21px;height:21px}
+#send:not(:disabled):hover{background:#efbfaa22}
+#cards svg{width:22px;height:22px}
+#sceneFoot{gap:7px;justify-content:space-between;color:#bfbad1;letter-spacing:.015em;min-height:23px;font-size:11px;margin-top:2px}
+#sceneFoot button{min-height:33px;font-size:12px;color:#ffd1c3}
+#meet #localContinue{min-height:36px;font-size:12px;padding:0 9px;margin-right:auto}
+#notice{color:#ffe1b9;letter-spacing:.025em;font-size:12px;line-height:1.45;margin:0 0 3px}
+#sceneFoot:has(#notice:not([hidden])) #statusNote{display:none}
+#sceneFoot #withdraw{margin-left:auto}
+#meet[data-mode=ai] #statusNote{color:#acdfff}
+#notice:not([hidden]){margin:2px 0;flex:1}
+#sceneFoot:has(#notice:not([hidden])):has(#localContinue:not([hidden])){flex-wrap:wrap}
+#sceneFoot:has(#localContinue:not([hidden])) #notice:not([hidden]){flex-basis:100%}
+#sceneFoot:has(#localContinue:not([hidden])) #statusNote{display:none}
+#meet[data-panel=allow] #statusNote{display:none}
+#meet[data-panel=allow] #sceneFoot:not(:has(#notice:not([hidden]))){display:none}
+#watchBar{display:flex;justify-content:center;align-items:center;gap:12px;padding:6px 0 16px}
+#watchBar button,.guideActions>*{padding:3px 19px}
+#permission,#deck{padding:6px 0 5px;max-width:740px;margin:0 auto}
+.gateHead,.deckHead,.deckTools,.diaryHead,.guideActions{justify-content:space-between;gap:8px}
+.gateHead strong,.diaryHead h2{color:var(--cream);font:600 18px/1.35 var(--serif);letter-spacing:.09em;margin:0}
+#permission label,#readOption{display:flex;gap:9px;align-items:flex-start;font-size:14px;line-height:1.5;min-height:32px;color:#fff5ef;padding:5px 0;cursor:pointer}
+#permission input,#readOption input{width:19px;height:19px;margin:1px 0 0;accent-color:#fdccab;flex:none}
+#permission small{display:block;font:400 12px/1.5 var(--sans);color:var(--haze);padding:2px 0 10px}
+#connect{width:100%}
+.gateHead button,#deck button:not(#nextCard,#takeCard){font-size:13px;background:transparent;padding:3px 8px;letter-spacing:.015em;border:none}
+#neverMind{color:#f4c9d7}
+#deck button[aria-pressed=true]{color:#ffdfbc;background:#975c683d!important;border-radius:8px}
+#cardFlavor{margin-left:auto;font-size:12px;color:#e6dbea}
+#topicText{min-height:54px;font-size:16px;color:#fff3ed;line-height:1.66;padding:7px 0;margin-bottom:6px}
+.deckTools button{flex:1}
+#diary{
+ color:#faf0eb;background:linear-gradient(150deg,#222845,#191b31);box-shadow:0 18px 72px #0007;
+ border:1px solid #e3c2d43d;border-radius:18px;max-width:min(560px,93vw);width:100%;padding:16px 21px 18px;
+ max-height:calc(var(--visibleHeight) - 36px);overflow:auto;user-select:text;-webkit-user-select:text;overscroll-behavior:contain;
+}
+#diary::backdrop{background:#060e22a8;backdrop-filter:blur(5px)}
+.diaryHead{padding-bottom:6px;border-bottom:1px solid #fcdfdd2c}
+.diaryHead button{min-width:43px;height:44px}
+#transcript,#terms{max-height:calc(var(--visibleHeight) - 160px);overflow:auto;padding:6px 4px 3px;scrollbar-width:thin;overscroll-behavior:contain;font-size:14px;line-height:1.75}
+#transcript p,#terms p{padding:7px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+#transcript div{padding:10px 0 4px;border-bottom:1px solid var(--hair)}
+#transcript b,#terms b{font-size:13px;color:var(--cream)}
+#transcript .sent b{color:#c0e7ff}
+.guideActions{margin-top:10px}
+.guideActions>*{flex:1}
+@media(max-width:730px){
+ #datePlace{display:none}
+ #dateNav{padding:0 0 3px}
+ #dateNav #goBack{font-size:13px}
+ #dateNav .dateBrand{left:46%;gap:5px}
+ .dateBrand h2{letter-spacing:.055em;font-size:17px}
+ .dateBrand svg{width:29px;height:18px}
+ #dateNav .dateTools{gap:0}
+ #dateNav .dateTools button{min-width:35px}
+ #dateNav .dateTools svg{width:17px}
+ #meet{padding:0 14px 6px}
+ #captionBox{--caption:16px;min-height:88px;padding:3px 0 6px}
+ #choices{gap:7px}
+ #choices button{padding:4px;font-size:13px;letter-spacing:.01em;gap:4px}
+ #choices button::before{display:none}
+ #compose{gap:4px;margin-top:8px}
+ #modeSwitch{font-size:12px;padding:0 6px;gap:0}
+ #cards{width:33px}
+ #draft{padding:10px 8px}
+ #draft::placeholder{font-size:12px}
+ #sceneFoot{font-size:11px;min-height:21px}
+ .nameLine{min-height:32px}
+ .nameLine strong{font-size:15px}
+}
+@media(max-width:385px){
+ #dateNav .dateBrand{left:44%}
+ .dateBrand svg{display:none}
+ #dateNav .dateTools button{min-width:33px}
+ #meet{padding:0 10px 6px}
+ #draft::placeholder{font-size:11px}
+ #choices{gap:5px}#choices button{font-size:12px}
+ #permission label{font-size:13px}
+ #deck .deckHead{gap:1px}
+ #deck #cardFlavor{font-size:11px}
+}
+.slimDate #meet{padding-bottom:4px}
+.slimDate #captionBox{padding:0 0 5px;min-height:75px;--caption:15px}
+.slimDate .nameLine{min-height:28px}
+.slimDate #sceneFoot{min-height:18px}
+.wideDate .atTable #shell{display:grid;grid-template-columns:minmax(0,1fr) var(--dateSide);grid-template-rows:46px var(--dateHeight);align-items:stretch;gap:0;overflow:hidden}
+.wideDate #dateNav{grid-area:1/1/2/3}
+.wideDate .atTable #view{grid-area:2/1/3/2;border-radius:16px 0 0 16px}
+.wideDate #meet{grid-area:2/2/3/3;overflow:auto;border-radius:0 16px 16px 0;border:1px solid var(--hair);padding:4px 11px;scrollbar-width:thin}
+.wideDate #choices{gap:5px}
+.wideDate #choices button{padding:3px;font-size:12px}
+.wideDate #choices button::before{display:none}
+.wideDate #modeSwitch{font-size:12px;padding:0 3px;gap:0}
+.wideDate #cards{width:31px}
+.wideDate #compose{gap:3px}
+.wideDate #draft{padding:10px 6px}
+.wideDate #draft::placeholder{font-size:12px}
+.wideDate #permission label{font-size:13px}
+.wideDate #deck .deckHead{gap:1px}
+.wideDate #cardFlavor{display:none}
+.compactTitle #datePlace{display:none}
+.tinyDate .atTable #dateNav{min-height:40px;height:40px;padding:0}
+.tinyDate .atTable #dateNav button{height:40px;min-height:40px}
+.tinyDate.writingDate #meet{z-index:3}
+@media(max-height:289px){
+ .wideDate.writingDate #choices{display:none}
+ .wideDate.writingDate #captionBox{min-height:60px;padding-bottom:0;--caption:14px}
+ .wideDate.writingDate #compose{margin-top:3px}
+ .wideDate.writingDate #sceneFoot:not(:has(#withdraw:not([hidden]),#notice:not([hidden]))){display:none}
+}
+.tinyDate .atTable #shell{padding:0}
+.tinyDate .nameLine{min-height:20px}
+.tinyDate #captionBox{min-height:53px;padding:0 0 3px;--caption:14px}
+.tinyDate #meet #dialogue{line-height:1.38;min-height:2.7em}
+.tinyDate.writingDate #choices,.tinyDate.writingDate #sceneFoot:not(:has(#withdraw:not([hidden]),#notice:not([hidden]))){display:none}
+.tinyDate.writingDate #draft{padding-block:9px}
+.wideDate #watchBar{padding-bottom:4px}
+.wideDate #watchBar button{padding-inline:9px}
+.slimDate #permission{padding:2px 0}
+.slimDate #permission label{min-height:28px;padding:3px 0}
+.slimDate #permission small{padding-bottom:5px}
+.slimDate .gateHead button{min-height:36px}
+@media(max-height:370px){.wideDate #meet{padding-top:1px}}
+@media(max-width:345px){
+ #modeSwitch svg{display:none}
+ #modeSwitch{padding-inline:6px}
+ #modeSwitch span{letter-spacing:0}
+ #dateNav .dateBrand{left:43%}
+ #dateNav .dateBrand h2{font-size:16px;letter-spacing:.02em}
+ #dateNav #goBack{padding-right:0;gap:1px;font-size:12px}
+}
+.tinyDate #compose{margin:4px 0 0}
+.tinyDate #meet{padding-bottom:3px}
+.atTable #meet #draft.wrapped{line-height:20px;padding-block:2px;scrollbar-width:thin;overflow-y:auto}
+@media(prefers-reduced-motion:reduce){.atTable *{animation:none!important;transition:none!important}}

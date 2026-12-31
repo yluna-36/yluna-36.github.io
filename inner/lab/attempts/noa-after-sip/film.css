@@ -97,3 +97,28 @@ footer{justify-content:space-between;margin-top:clamp(1rem,2.5vh,2.2rem);border-
  #gameText,.afterword{font-size:12px}
  #gameAction{padding:0 14px}
 }
+
+/* The seat is a second way into this same scene. No game data loads on the poster. */
+#takeSeat{
+ position:absolute;right:clamp(.82rem,2.15vw,2rem);bottom:clamp(.82rem,2.15vw,2rem);z-index:2;
+ gap:.56em;border:1px solid #ffeeccbf;border-radius:2rem;min-height:46px;
+ padding:.75em 1.45em;background:linear-gradient(110deg,#ffe8c3,#ffcbab);color:#442533;font-size:.97rem;font-weight:600;
+ box-shadow:0 4px 25px #270d2475;
+}
+#takeSeat:focus-visible{outline-offset:1px}
+#takeSeat svg{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round}
+#takeSeat:hover{background:#ffefcf}
+#whilePlaying,.under button{color:#ffe4c8;min-height:44px}
+#whilePlaying::before{content:"♡";padding-right:.4em;font-size:1.18em}
+.under{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:.88rem;padding:2px 5px}
+.under a{display:flex;align-items:center;gap:.5em;min-height:44px}
+#interactive{isolation:isolate;min-width:0}
+#table{border:none;width:100%;height:min(95vh,720px);display:block;background:#131930;border-radius:16px;scroll-margin-top:5px}
+@media(max-width:650px){
+ #start{gap:.48rem}
+ #takeSeat{font-size:.84rem;min-height:44px;padding:.65em 1.08em;gap:.44em}
+ .play{min-height:44px}
+ .time{display:none}
+ .bar:has(#whilePlaying:not([hidden]))>span{display:none}
+}
+@media(max-width:359px){.play,#takeSeat{padding:.6em .8em;font-size:.8rem}}

@@ -90,9 +90,54 @@
     start.hidden = false;
   });
   film.addEventListener('error', fail);
-  if (film.error) { fail(); return; }
+  // Keep one same-origin character stage for the whole visit. The movie
+  // keeps its own playhead, captions and controls while the story is visible.
+  const seat=$('takeSeat'),holder=$('interactive'),back=$('returnFilm'),child=$('table');
+  const frame=film.closest('.frame'),bar=subtitles.closest('.bar'),invite=$('whilePlaying');
+  const intro=$('line').textContent;
+  function offer(){
+    if(!holder.hidden)return;
+    seat.hidden=start.hidden;
+    invite.hidden=!start.hidden;
+  }
+  function fit(){
+   if(holder.hidden)return;
+   const w=holder.clientWidth,viewport=window.visualViewport?.height||innerHeight;
+   const keyOpen=viewport<innerHeight*.79;
+   const ideal=w<540?Math.max(w*.99+300,540):w*.5625+308;
+   const h=Math.floor(Math.max(224,Math.min(ideal,viewport-(keyOpen?0:12))));
+   child.style.height=h+'px';
+   if(keyOpen&&document.activeElement===child)child.scrollIntoView({block:'start'});
+  }
+  function movie(showFocus=true){
+   if(holder.hidden)return;
+   holder.hidden=child.hidden=true;
+   child.dispatchEvent(new Event('movie-visibility'));
+   frame.hidden=bar.hidden=false;$('line').textContent=intro;offer();
+   if(showFocus){(seat.hidden?invite:seat).focus({preventScroll:true});frame.scrollIntoView({block:'nearest'})}
+  }
+  function enter(){
+   ++generation;film.pause();frame.hidden=bar.hidden=true;
+   holder.hidden=child.hidden=false;
+   $('line').textContent='“这一次，换我听你说。”';
+   fit();
+   if(!child.hasAttribute('src'))child.src='./play/?film';
+   else child.dispatchEvent(new Event('movie-visibility'));
+   child.focus({preventScroll:true});
+   const rect=child.getBoundingClientRect();
+   if(rect.top<0||rect.bottom>innerHeight)child.scrollIntoView({block:'start'});
+  }
+  for(const b of [seat,invite])b.addEventListener('click',enter);
+  child.addEventListener('return-to-movie',()=>movie());
+  back.addEventListener('click',()=>movie());
+  window.addEventListener('resize',fit);window.visualViewport?.addEventListener('resize',fit);
+  for(const b of buttons)b.addEventListener('click',()=>movie(false),true);
+  film.addEventListener('play',()=>{if(!holder.hidden)film.pause();else offer()});
+  for(const type of ['ended','error','pause'])film.addEventListener(type,offer);
+  if(film.error){fail();offer();return}
   film.controls = false;
   start.hidden = false;
   $('chapters').hidden = false;
+  offer();
   try { setupCaptions(); } catch (_) { subtitles.hidden = true; }
 })();

@@ -4,18 +4,19 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex, nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' data: blob:; connect-src 'self' https://noa-pet-api-643360244067.asia-east1.run.app; base-uri 'none'; object-src 'none'; form-action 'none'">
-<title>雪夜的汽水 · 恋爱先聊聊 | YLUNA</title>
-<meta name="description" content="在下雪的窗边，和诺亚喝一杯汽水。碰杯、猜口味、收集十九个瞬间，想认识站长的话还能留下来聊一聊。"><meta name="theme-color" content="#111529"><link rel="icon" href="data:,">
+<title>恋爱先聊聊 · 雪夜的汽水 | YLUNA</title>
+<meta name="description" content="隔着窗边的小桌和诺亚聊聊。选一句或自己写下去，在同一个镜头里看她的反应。还可以和她碰杯，收集十九个瞬间。"><meta name="theme-color" content="#111529"><link rel="icon" href="data:,">
 <link rel="stylesheet" href="./view.css">
-<link rel="stylesheet" href="./window.css">
+<link rel="stylesheet" href="./window.css?v=window2">
 <link rel="preload" href="./art/window.webp" as="image">
 <link rel="preload" href="./art/noa.webp" as="image">
 <link rel="preload" href="./art/chibi.webp" as="image">
 <link rel="preload" href="./art/dango.webp" as="image">
 <script defer src="./load.js"></script>
-<script defer src="./winter.js"></script>
-<script defer src="./guest.js"></script>
-<script defer src="./play.js"></script>
+<script defer src="./winter.js?v=window2"></script>
+<script defer src="./lines.js"></script>
+<script defer src="./guest.js?v=window2"></script>
+<script defer src="./play.js?v=window2"></script>
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><symbol id="ic-play" viewBox="0 0 24 24"><path d="M7 4.8 Q7 3.2 8.5 4.1 L20 11.2Q21.15 12 20 12.8L8.5 19.9Q7 20.8 7 19.2Z" fill="currentColor" stroke="none"/></symbol><symbol id="ic-pause" viewBox="0 0 24 24"><path stroke-width="3.5" d="M8.2 5v14M15.8 5v14"/></symbol><symbol id="ic-sound" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9Zm13 0q3 3 0 6m3-9q6 6 0 12"/></symbol><symbol id="ic-mute" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9Zm13 .2 5 5m0-5-5 5"/></symbol><symbol id="ic-caption" viewBox="0 0 24 24"><rect x="1.6" y="4.6" width="20.8" height="14.8" rx="4"/><path d="M10.2 10a2.6 2.6 0 1 0 0 4m8-4a2.6 2.6 0 1 0 0 4"/></symbol><symbol id="ic-star" viewBox="0 0 24 24"><path d="M12 2q.3 9.4 10 10-9.7.6-10 10-.6-9.4-10-10Q11.4 11.4 12 2Z"/></symbol><symbol id="ic-grain" viewBox="0 0 24 24"><path d="M12 1.5v21M2.7 6.5l18.6 11m0-11L2.7 17.5M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-1-1-4M4 14l4 1-1 4M20 10l-4-1 1-4M20 14l-4 1 1 4"/></symbol><symbol id="ic-full" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></symbol><symbol id="ic-close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol><symbol id="ic-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol><symbol id="ic-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="ic-reset" viewBox="0 0 24 24"><path d="M4 10A8 8 0 1 1 6 18M4 4v6h6"/></symbol><symbol id="ic-cam" viewBox="0 0 24 24"><path d="M9 4h6l2.3 3H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2.7Z"/><circle cx="12" cy="13" r="4.3"/></symbol><symbol id="ic-book" viewBox="0 0 24 24"><rect x="4.5" y="2" width="16.4" height="20" rx="2.5"/><path d="M2 7h5m-5 5h5m-5 5h5m6.5-10q-.3 4.4-3.6 5 3.3.5 3.6 5 .25-4.5 3.6-5-3.35-.6-3.6-5Z"/></symbol><symbol id="ic-all" viewBox="0 0 24 24"><path stroke-width="1.8" d="M3.5 5H17M3.5 10H12M3.5 15H10M3.5 20H10"/><path d="m15 12 6 4-6 4Z" fill="currentColor"/></symbol><symbol id="ic-glass" viewBox="0 0 24 24"><path d="M4.5 6h15l-1.4 15H6zM5 12q3.8 2.2 7 0t6.7 0M12 13.4 14 3l4.4-1"/><circle cx="9" cy="17" r=".7" fill="currentColor"/></symbol><symbol id="ic-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M9 9.2a3 3 0 1 1 4.5 2.6c-1.2.7-1.5 1.14-1.5 2.1m0 3.2h.01"/></symbol></svg>
@@ -37,9 +38,22 @@
    <button type="button" class="icon" id="snap" aria-label="拍下这一刻 (P)" title="拍下这一刻 (P)" ><svg aria-hidden="true"><use href="#ic-cam"></use></svg></button><button type="button" class="icon" id="help" aria-label="玩法与快捷键 (?)" title="玩法与快捷键 (?)" ><svg aria-hidden="true"><use href="#ic-help"></use></svg></button><button type="button" class="icon" id="full" aria-label="全屏 (F)" title="全屏 (F)" ><svg aria-hidden="true"><use href="#ic-full"></use></svg></button>
   </nav>
  </header>
+ <nav hidden id="dateNav" aria-label="互动视频">
+  <button id="goBack" type="button"><svg aria-hidden="true"><use href="#ic-prev"></use></svg><span id="returnLabel">碰杯篇</span></button>
+  <div class="dateBrand"><svg viewBox="0 0 48 20" aria-hidden="true"><g transform="rotate(-9,24,10)"><ellipse cx="22" cy="10" rx="20" ry="5" stroke="#e6e6ff"/><path d="M2 10q.3-4 16-5" stroke="#71c9fc" stroke-width="3"/><ellipse cx="22" cy="12" rx="11" ry="2.4" stroke="#72c7fe" stroke-width="1.1"/></g><path d="M42 9q0 4 4 4-4 0-4 5 0-5-4-5 4 0 4-4" fill="#ffdfae" stroke="none"/></svg>
+    <h2>恋爱先聊聊</h2><span id="datePlace">雪夜的汽水</span>
+  </div>
+  <div class="dateTools">
+   <button id="voice" type="button" aria-pressed="true" aria-label="原声"><svg aria-hidden="true"><use href="#ic-sound"></use></svg></button>
+   <button id="backlog" type="button" aria-label="回看对话" title="回看对话"><svg aria-hidden="true"><use href="#ic-book"></use></svg></button>
+   <button id="rules" type="button" aria-label="玩法和设置" title="玩法和设置"><svg aria-hidden="true"><use href="#ic-help"></use></svg></button>
+  </div>
+ </nav>
  <section id="view" aria-label="窗边的诺亚" data-ready="false">
   <div id="pane">
    <canvas id="world" width="1536" height="864" role="img" aria-label="冬夜窗边，诺亚与你隔桌相对"></canvas>
+   <button type="button" id="respond" class="spot dateSpot" hidden aria-label="轻点诺亚，和她打招呼"></button>
+   <button type="button" id="cheers" class="spot dateSpot" hidden aria-label="拿起手边的杯子"><span aria-hidden="true"></span></button>
    <button type="button" class="spot" id="noa" aria-label="轻轻碰一下诺亚 (N)"></button>
    <button type="button" class="spot action" hidden id="leftCup" aria-label="举左杯"><span></span></button>
    <button type="button" class="spot action" hidden id="rightCup" aria-label="举右杯"><span></span></button>
@@ -109,68 +123,70 @@
  <footer id="visit">
   <a id="filmBack" href="../#game" aria-label="回到《一口汽水之后》短片"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5-7 7 7 7M3 12h18"/></svg>回看短片</a>
   <span class="meetHint" id="meetHint">想多了解站长一点吗？</span>
-  <button id="talkOpen" type="button" aria-haspopup="dialog" aria-controls="meet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.8 13a5.9 5.9 0 0 1 8.2-8.5A5.9 5.9 0 0 1 20.2 13Z"/></svg><span id="meetLabel">恋爱先聊聊</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+  <button id="talkOpen" type="button" aria-controls="meet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.8 13a5.9 5.9 0 0 1 8.2-8.5A5.9 5.9 0 0 1 20.2 13Z"/></svg><span id="meetLabel">恋爱先聊聊</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
  </footer>
- <dialog id="meet" aria-labelledby="meetTitle">
-  <div id="salon">
-   <div class="byWindow" aria-hidden="true">
-    <canvas id="companion" width="1280" height="720"></canvas>
-    <div class="place"><i></i>诺亚的汽水铺</div>
-    <div id="memento"></div>
+ <section hidden id="meet" aria-label="和诺亚的互动故事">
+  <div class="captionBox" id="captionBox">
+   <div class="nameLine">
+    <svg class="gem" aria-hidden="true"><use href="#ic-star"></use></svg><strong id="speaker">诺亚</strong>
+    <span id="sourceMark">剧情</span><i></i>
+    <button id="replayLine" type="button" title="重看这句" aria-label="重看这句"><svg aria-hidden="true"><use href="#ic-reset"></use></svg></button>
+    <button type="button" id="nextLine" hidden aria-label="下一句"><span></span><svg aria-hidden="true"><use href="#ic-next"></use></svg></button>
    </div>
-   <section class="parlor">
-    <div class="meetHead">
-     <h2 id="meetTitle">恋爱先聊聊</h2>
-     <button id="rules" type="button" aria-expanded="false" aria-controls="terms">说明</button>
-     <button id="goBack" type="button" autofocus aria-label="回到汽水铺"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg><span>回到游戏</span></button>
-    </div>
-    <div class="scrollStory" id="thread" tabindex="0">
-     <div class="byline"><span class="spark" aria-hidden="true">✦</span> 诺亚 <span>站长的 AI 助手</span></div>
-     <p id="greeting"></p>
-     <div id="transcript" role="log" aria-label="与诺亚的本轮对话" aria-relevant="additions"></div>
-     <p id="inking" hidden>诺亚正在想<span>…</span></p>
-    </div>
-    <section id="terms" hidden tabindex="-1" aria-label="关于聊天">
-     <h3>先认识一下</h3>
-     <p>诺亚是本站非官方 AI 助手，只根据站长允许分享的介绍回答。她无法代表站长作出承诺。回复可能有误，任何问题都可以跳过。</p>
-     <p>碰杯、选口味、选结尾和抽话题都在本页完成，不会自动发送。选中的话题会填入草稿，你可以修改或删除。</p>
-     <p>确认后会建立访客会话。只有点发送时，消息和最近两轮对话才交给模型。聊天正文不写入本地存储，不转给站长。服务端保留会话和请求的哈希及状态用于限额、去重和撤回。请勿输入隐私信息。</p>
-     <p>会话最长 30 分钟，按北京时间每日共享 1 美元模型额度。回到游戏会保留本页的聊天。要结束会话，请先在这里点“结束并撤回”。撤回无法取消已经完成的处理。</p>
-     <button type="button" id="understood">回到桌边</button>
-    </section>
-    <div id="desk">
-     <section class="topicCard" id="deck" aria-label="汽水话题">
-      <div id="angles" role="group" aria-label="选一个开场方向">
-       <button type="button" id="askOwner" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5M8.5 11h5M11 8.5v5"/></svg>想了解站长</button>
-       <button type="button" id="tellMe" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20H8l-5 2 1-5a8.5 8.5 0 0 1-1-4V11a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8v1a8 8 0 0 1-8 8Z"/><path d="M8 10h8M8 14h4"/></svg>谈我的期待</button>
-      </div>
-      <div class="deckHead">
-       <i id="drinkDot" aria-hidden="true"></i><span id="flavorName"></span>
-       <button type="button" id="nextCard" title="换个话题"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7L20 9M20 3v6h-6"/></svg>换一张</button>
-      </div>
-      <button id="takeCard" type="button" aria-pressed="false"><span id="topicText"></span><span id="topicAction">用这张</span></button>
-     </section>
-     <form id="permission">
-      <p class="privacy">游戏选择和草稿不上传，聊天内容不会转给站长。</p>
-      <label><input type="checkbox" id="adult" required>我已满 18 岁</label>
-      <label><input type="checkbox" id="agree" required>我了解这是 AI，同意模型处理我发送的消息和最近两轮对话。</label>
-      <button type="submit" id="connect" class="gold">开始和诺亚聊</button>
-      <small id="consentNote">话题只填入草稿，等你点发送。请勿填写隐私信息。</small>
-     </form>
-     <form id="compose" hidden>
-      <div class="write">
-       <textarea id="draft" rows="2" maxlength="560" autocomplete="off" autocapitalize="off" aria-label="发给诺亚的消息" placeholder="说说你在意的事…" required></textarea>
-       <button id="send" class="gold" type="submit" disabled>发送</button>
-      </div>
-      <div class="lastRow">
-       <button type="button" id="recallCard" aria-expanded="false" aria-controls="deck">抽个话题</button>
-       <button type="button" id="withdraw">结束并撤回</button>
-      </div>
-     </form>
-     <p id="notice" role="status"></p>
-    </div>
-   </section>
+   <p id="dialogue" role="status" aria-atomic="true"></p>
   </div>
+  <div class="panelBody" id="desk">
+   <div id="choices" role="group" aria-label="选择你的回应">
+    <button id="option0" type="button"></button><button id="option1" type="button"></button><button id="option2" type="button"></button>
+   </div>
+   <div id="talkDock">
+    <form id="compose">
+     <button id="modeSwitch" type="button" title="切换到 AI 对话"><span>AI 对话</span><svg aria-hidden="true"><use href="#ic-next"></use></svg></button>
+     <div class="pen">
+      <textarea id="draft" rows="1" maxlength="560" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="对诺亚说" placeholder="写给诺亚…" required></textarea>
+      <button id="send" type="submit" aria-label="发送" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 4 18 8-18 8 2.5-8zM6 12h14"/></svg></button>
+     </div>
+     <button id="cards" type="button" aria-label="抽话题卡" title="抽话题卡"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4 2 5l4 15 3-1"/><rect x="8" y="3.5" width="12.5" height="17" rx="2"/><path d="m14.3 8 2.8 4-2.8 4-2.8-4z"/></svg></button>
+    </form>
+   </div>
+   <div id="watchBar" hidden><button type="button" id="clipPause">暂停</button><button type="button" id="clipSkip">回到对话</button></div>
+   <form id="permission" hidden>
+    <div class="gateHead"><strong>和诺亚自由聊</strong><button type="button" id="neverMind">回到剧情</button></div>
+    <label><input type="checkbox" id="adult" required>我已满 18 岁</label>
+    <label><input type="checkbox" id="agree" required>我了解诺亚是 AI，同意模型处理我发送的消息和最近两轮对话。</label>
+    <small>不转交给站长。请勿填写隐私信息。确认后还需自己点发送。</small>
+    <button type="submit" id="connect">开启 AI 对话</button>
+   </form>
+   <section id="deck" hidden aria-label="汽水话题卡">
+    <div class="deckHead"><button id="askOwner" type="button" aria-pressed="true">了解站长</button>
+    <button id="tellMe" type="button" aria-pressed="false">我的期待</button>
+    <span id="cardFlavor"></span>
+    <button id="closeDeck" type="button" aria-label="收起话题卡"><svg aria-hidden="true"><use href="#ic-close"></use></svg></button></div>
+    <p id="topicText"></p><div class="deckTools">
+    <button type="button" id="nextCard">换一张</button><button type="button" id="takeCard">填入草稿</button></div>
+   </section>
+   <div id="sceneFoot">
+    <span id="statusNote"></span>
+    <p id="notice" role="status" aria-atomic="true" hidden></p>
+    <button hidden id="localContinue" type="button">用本地剧情接话</button>
+    <button id="withdraw" type="button" hidden>结束并撤回</button>
+   </div>
+  </div>
+ </section>
+ <dialog id="diary" aria-labelledby="diaryTitle">
+  <div class="diaryHead"><h2 id="diaryTitle">窗边手记</h2><button type="button" id="closeDiary" aria-label="回到桌边"><svg aria-hidden="true"><use href="#ic-close"></use></svg></button></div>
+  <div id="transcript" hidden tabindex="0" aria-label="本页对话回顾"></div>
+  <section id="terms" hidden tabindex="0">
+   <p>你可以选一句回应，也可以自己写。轻点诺亚，看她的反应。点你面前的汽水，和她碰杯。随时可以切回完整的碰杯篇。</p>
+   <p><b>本地剧情</b> 按台词和关键词分支，不调用模型。只在本页记住你的选择。可以从话题卡起笔，或者从「AI 对话」询问站长的事。</p>
+   <p><b>AI 对话</b> 诺亚是本站非官方 AI 助手，只根据站长允许公开的介绍回答，不能代站长作承诺。回复可能有误。请勿输入隐私信息。</p>
+   <p>确认成年并同意后建立访客会话。只有点发送或使用发送快捷键，才会把消息和最近两轮 AI 对话交给模型。AI 模式下，话题建议只会填入草稿，碰杯还是在本页进行。剧情、草稿和相册不会自动发出。正文不写入本地存储，不转给站长。服务器保留用于限额、去重和撤回的哈希与状态。</p>
+   <p>访客会话最长 30 分钟，按北京时间全站每天共享 1 美元模型额度。切回剧情或原玩法仍保留本页对话。离开前可点「结束并撤回」，确认后会清空本页对话和草稿。已完成的处理无法取消。</p>
+   <p><b>声音</b> 碰杯与部分问候有原声。其他台词用字幕和口型演出。支持本机中文语音的设备可以选择朗读。</p>
+   <label id="readOption" hidden><input type="checkbox" id="readAloud">使用本机中文语音朗读诺亚的台词</label>
+   <p><b>快捷键</b> 数字 1、2、3 选回应，空格看下一句，Ctrl / ⌘ + Enter 发送。输入时不会触发剧情快捷键。</p>
+   <div class="guideActions"><button id="restartDate" type="button">从开场重玩</button><a id="filmLink" href="../#game">回到原片</a></div>
+  </section>
  </dialog>
  <aside id="veil" hidden>
   <section id="card" role="dialog" aria-labelledby="cardTitle" aria-modal="true" tabindex="-1">
@@ -181,7 +197,7 @@
     <p><b>举哪一杯</b> 轻点左杯或右杯，看看她的反应。如果她躲起来，轻轻碰一下光环。</p>
     <p><b>雪夜相册</b> 见过的 19 个小动作会陆续收进相册。按 A 随时回看，关闭后接着玩。记录只保留在这台设备的浏览器里。</p>
     <p><b>看完整段</b> 自动经过所有停顿。想停在喜欢的表情上，拖动进度条，或点相机保存一张无字画面。结束后回答她，还能留一张纪念照。</p>
-    <p><b>恋爱先聊聊</b> 在窗边和诺亚认识站长。可以先抽话题，不会自动发出消息。离开对话可继续刚才的游戏。</p>
+    <p><b>恋爱先聊聊</b> 在同一个画面里和诺亚说话，也能聊聊站长。切回后可继续刚才的游戏。</p>
     <div class="keys"><span>空格　播放与回应</span><span>A　雪夜相册</span><span>1　2　选杯</span><span>←　→　逐帧</span><span>N　轻碰诺亚</span><span>S　半速</span><span>P　拍照</span><span>M　声音</span><span>C　字幕</span><span>F　全屏</span><span>R　回到开头</span></div>
    </div>
    <div id="book" hidden>

@@ -70,7 +70,7 @@
    say('seen',n+' / 19');say('endBook','雪夜相册　'+n+' / 19　›');view.dataset.seen=String(n);
    title('album','雪夜相册，已收集 '+n+' 个瞬间 (A)');
   }
-  function remember(){
+  function remember() {
    let changed=false;
    for(const id of scene.actions){
     if(memories.has(id))continue;
@@ -355,10 +355,11 @@
    if(state==='play')advance();
    else if(state!=='paused'){z+=dt;live+=dt}
   }
+  let story;
   function loop(){
    const now=clock();requestAnimationFrame(loop);
    if(document.hidden)return;
-   if(modal){if(modal==='book')animateBook(now);return}
+   if(modal){if(modal==='book')animateBook(now);else if(modal==='chat')story?.tick(now);return}
    if(state==='paused'&&now-tapped>.61&&lastFrame-tapped>.58)return;
    const delay=state==='play'||now-tapped<.4||now-replied<3.95?1/65:1/26;
    if(now-lastFrame<delay)return;
@@ -500,24 +501,37 @@
    const shortcut={m:'audio',c:'cc',r:'reset',s:'slow',f:'full',p:'snap',n:'noa','?':'help',j:'chapters'}[key];
    if(shortcut){e.preventDefault();$(shortcut).click()}
   });
-  WindowTalk({
-   paint,
+  story=WindowTalk({
+   draw,sound,motion:M,hasAudio:!!voice,full,
+   collect(frame,variant,drink){
+    let added=false;
+    for(const id of frame.actions){
+     if(memories.has(id)||!M.plan(variant).windows.some(x=>x[0]===id))continue;
+     memories.set(id,{route:variant,flavor:drink,choice:1});added=true;
+    }
+    if(!added)return;
+    countMemories();
+    if(local)try{localStorage.setItem(keyBook,JSON.stringify(Array.from(memories,([k,a])=>[k,a.route,a.flavor,a.choice])))}catch{local=false}
+   },
    stopGame(){
     const wasRunning=state==='play';
     if(wasRunning)pause();
     modal='chat';visible('toast',false);return wasRunning&&state==='paused';
    },
-   backToGame(again){
+   backToGame(again,chosen){
+    if(state==='home'&&[0,1,2].includes(chosen))flavor=chosen;
     modal='';lastUpdate=clock();
     if(again&&state==='paused'&&!document.hidden)resume();
     else controls();
    },
    readCup(){
     const changed=route!==null&&t>=M.begin;
-    return {flavor,form:changed?(route===1?'D':'Q'):'N',answer,raised:t>=7.8};
+    return {state,t,flavor,form:changed?(route===1?'D':'Q'):'N',answer,raised:t>=7.8};
    }
   });
-  home();visible('loading',false);view.dataset.ready='true';html.dataset.ready='true';$('shell').inert=false;loop();
+  home();visible('loading',false);view.dataset.ready='true';html.dataset.ready='true';$('shell').inert=false;
+  if(!new URLSearchParams(location.search).has('soda'))story.enter();
+  loop();
  }catch(e){
   html.dataset.ready='failed';$('shell').inert=false;
   $('loading').textContent='暂时没能载入场景。';

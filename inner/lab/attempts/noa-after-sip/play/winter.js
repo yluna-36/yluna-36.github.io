@@ -1501,6 +1501,8 @@ const AfterScore=(()=>{
   return {i,slug,name,caption,len,q0,d0,end,D,delta,lines,events,windows,meet:4.78,guess:23.38,find:d0?29.44:null,frames:Math.round(60*D)};
  });
  const plan=i=>plans[i]||plans[0];
+ // A short cut of the sip for a conversation, with the original return pose.
+ const cameo=plans.map(p=>({...p,len:back-begin,end:back,D:21.6,delta:0,lines:M.lines}));
  const portal=(t,p)=>t<begin?t:t<p.end?begin:back+(t-p.end);
  function frameAt(t,p){
   const i=p.events.findIndex(e=>e[0]>t);
@@ -1658,7 +1660,7 @@ const AfterScore=(()=>{
   return [lerp(x0,lerp(xc,xd,dq),change),lerp(y0,lerp(yc,yd,dq),change)+5*spring(t-p.end-.013,15,5.04),lerp(rad(.38*sin(z*1.27)),lerp(qtwist,dtwist,dq),change),lerp(1,lerp(.799-.105*(q?.stand||0),.828,dq),change)];
  }
  function score(time,opt={}){
-  const p=plan(opt.route),t=max(0,min(p.D,time)),z=opt.air??t;
+  const p=opt.cameo?cameo[opt.route===1?1:0]:plan(opt.route),t=max(0,min(p.D,time)),z=opt.air??t;
   const a=portal(t,p),roll=t-begin,unroll=t-p.end,flavor=opt.flavor??2,choice=opt.choice??1;
   const live=opt.live||0;
   const tap=max(opt.tap||0,F.pulse(live%4.7,1.93),F.pulse(live%7.51,5.9));
@@ -1961,19 +1963,14 @@ function WinterTable(c,art,Path,make,L){
  }
  function drawFrame(t,options={}){
   const s=score(t,options);
-  // The same sitting pose keeps her hands on the glass while chatting.
-  // Only the portrait reacts. Speech is silent here and uses no voice credits.
-  if(options.chat&&s.form==='N'&&!options.chat.still){
-   const {pose,now,beat:g}=options.chat;
-   const m=pose==='think',a=sin(5*s.z),question=pose==='curious';
-   s.lookY+=m?2.2+.2*a:question?-.65*g:.21*a;
-   s.lookX+=m?-1.9+.48*sin(3.3*s.z):g*.76;
-   s.smile=M.unit(s.smile+(pose==='happy'?.46:pose==='soft'?.08:.16)*g-(m?.12:0));
-   if(g>.002){
-    const syllable=(.51+.41*sin(now*22.34)+.07*cos(now*33.51))*(.82+.16*cos(now*4.7));
-    const shape=.5+.46*cos(now*16.61);
-    s.lips=[g*syllable*(pose==='soft'?.19:.33),g*.29*shape,g*.32*(1-shape),g*.066,0];
-   }
+  // Acting cues are small additive adjustments to the seated rig. They are
+  // disabled during contact, so the player's glass and hers stay constrained.
+  if(options.performance&&s.form==='N'){
+   const v=options.performance;
+   s.lookX+=v.x;s.lookY+=v.y;s.tx+=v.dx;s.ty+=v.dy;s.tilt+=rad(v.tilt);
+   s.blink=Math.max(s.blink,v.blink);s.smile=M.unit(s.smile+v.grin);
+   s.blush=M.unit(s.blush+v.blush);s.crown[0]+=v.dx*.67;s.crown[1]+=v.dy*.26;
+   s.crown[2]+=rad(v.tilt*.4);s.lips=v.lips;
   }
   room(s.z,s);moments(s,false);
   if(s.form==='N')normal(s);else little(s);
