@@ -254,7 +254,7 @@
    }
    say('tasteName',accent(flavor));
    $('visit').classList.toggle('finish',end);
-   say('meetHint',end?answer?['','这件好事，想不想接着聊？','不着急，坐下来聊几句吧。','那就再陪你坐一会儿。'][answer]:'还想聊一会儿吗？':'想多了解站长一点吗？');
+   say('meetHint',end?answer?['','这件好事，想不想接着聊？','不着急，坐下来聊几句吧。','那就再陪你坐一会儿。'][answer]:'还想聊一会儿吗？':'要不要再坐一会儿？');
    say('closing',answer?SnowBeat.letters[route==null?0:route+1][answer-1][1]:'今天过得怎么样？');
    title('audio',!voice?'本次声音未载入，请刷新后重试':sound.muted?'打开声音 (M)':'静音 (M)');
    press('audio',!sound.muted);icon('audio',sound.muted?'mute':'sound');

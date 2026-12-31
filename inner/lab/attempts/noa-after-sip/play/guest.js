@@ -1,5 +1,5 @@
 /* The date and the soda chapter share a single camera, audio transport and character rig.
-   Only an explicit, consented action uses the guest API. */
+   Only an explicit, consented action sends a message to one selected service. */
 'use strict';
 function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readCup,collect}){
  const $=id=>document.getElementById(id),show=(id,yes)=>{$(id).hidden=!yes};
@@ -15,13 +15,16 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  const unit=x=>Math.min(1,Math.max(0,x)),ease=x=>unit(x)**2*(3-2*unit(x));
  const now=()=>performance.now()/1000,enc=new TextEncoder();
  let active=false,suspended=false,wasPlaying=false,hiddenByFilm=!!frameOwner?.hidden;
- let session='',since=0,expiry=0,waiting='',pending=null,history=[],turns=[];
- let ai=false,work='talk',keyBefore='',outage=false;
+ const services=WinterChats();
+ const choose=new URLSearchParams(location.search);
+ const home=isFile||choose.has('local')?'local':choose.has('intro')?'intro':'daily';
+ let lane=home,ai=lane!=='local',prior=home==='intro'?'intro':'daily';
+ let client=services[lane],waiting='',expiry=0,cooldown=0,turns=[],generation=0;
+ const seats=new Map();
+ let work='talk',keyBefore='',outage=false;
  let speech=null,seq=0,utter=null,synthVoice=null,lastTalk=null,tap=-8;
  let current='start',pick=[],localPick=[],starters=[],cut=null,clock=0,air=0,prev=0,lastDraw=-10,first=true;
  let mood='warm',gaze=0,side=0,cardNo=0,feedbackTimer=0;
- const host='https://noa-pet-api-643360244067.asia-east1.run.app';
- const key='yluna-noa-session-v1';
  const topics=[
   {name:'樱桃',group:'相处',lines:[
    '第一次见面，站长更喜欢提前约好行程，还是走到哪儿算哪儿？',
@@ -55,51 +58,15 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   ['我想和对方分享自己的兴趣，从哪里聊起比较自然？','我最近有个小小的收获。愿意先听我讲讲吗？','两个人都很忙时，怎样给共同的爱好留点时间？','我想和喜欢的人一起学点东西。有什么自然的开场？','如果兴趣不同，怎么找到两个人都想尝试的事？','我想聊聊自己对未来的好奇心，你会从哪儿问起？']
  ];
 
- const encoder=enc;
- function brief(t){
-  let out='',n=0;
-  for(const ch of t){const size=encoder.encode(ch).length;if(n+size>700)break;out+=ch;n+=size}
-  return out;
- }
- function requestID(){
-  if(crypto.randomUUID)return crypto.randomUUID();
-  const a=crypto.getRandomValues(new Uint8Array(16));
-  a[6]=(a[6]&15)|64;a[8]=(a[8]&63)|128;
-  return Array.from(a,(n,i)=>([4,6,8,10].includes(i)?'-':'')+n.toString(16).padStart(2,'0')).join('');
- }
- async function post(path,value,bearer){
-  if(!['/v1/session','/v1/intro/guest/start','/v1/intro/guest/chat','/v1/intro/guest/withdraw'].includes(path))throw Error('route');
-  const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),60000);
-  const headers={'Content-Type':'application/json'};
-  if(bearer)headers.Authorization='Bearer '+bearer;
-  try{
-   const r=await fetch(host+path,{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',
-    referrerPolicy:'no-referrer',headers,body:JSON.stringify(value),signal:ctl.signal});
-   const data=await r.json().catch(()=>null);
-   if(!r.ok||!data)throw Object.assign(Error('visitor_service'),{status:r.status,code:data?.code});
-   return data;
-  }finally{clearTimeout(timeout)}
- }
- async function start(){
-  let token='';
-  try{token=localStorage.getItem(key)||''}catch{}
-  for(let i=0;i<2;i++){
-   if(!token){
-    const info=await post('/v1/session',{});
-    if(!info.token||typeof info.token!=='string')throw Error('session');
-    token=info.token;try{localStorage.setItem(key,token)}catch{}
-   }
-   try{
-    const r=await post('/v1/intro/guest/start',{adult:true,agreedToChat:true},token);
-    if(typeof r.session!=='string'||!r.session)throw Error('start');
-    return r.session;
-   }catch(err){
-    if(i||err.status!==401||err.code!=='invalid_session')throw err;
-    try{if(localStorage.getItem(key)===token)localStorage.removeItem(key)}catch{}
-    token='';
-   }
-  }
- }
+ const smallTalk=[
+  ['今天发生了件小事，想找你聊聊。','最近有点忙。你会怎么让自己放松？','我们玩个游戏吧，你来出第一题。','如果可以给今天起个名字，你会叫什么？','窗外下雪了，你最先想到的是什么？','你最近有什么开心的事？'],
+  ['今天就聊点轻松的吧，你来挑个话题。','想听听你眼里的冬天。','如果周末只有半天，你想怎么过？','你觉得哪种天气最适合散步？','忙完以后，你喜欢一个人待一会儿吗？','想聊聊天，又不知怎么开口。你先问我一句？'],
+  ['我们一起想一个很短的故事吧。','给窗边这杯汽水取个名字，好吗？','我想学一件新的事情，你会从什么开始？','如果写一张明信片，你会在上面写什么？','最近想找本书读，陪我挑一挑吧。','今天想听个冷笑话。']
+ ];
+ const curious=[
+  '诺亚，你会怎么形容自己？','记下一个瞬间的时候，你最在意什么？','下雪的时候，你喜欢坐窗边吗？',
+  '这三种汽水，你会选哪一杯？','如果换你问我问题，你想知道什么？','聊一件你觉得很可爱的小事吧。'
+ ];
 
  const isHere=()=>active&&!hiddenByFilm&&!document.hidden&&!panel.open;
  const add=(who,msg,kind)=>{
@@ -139,7 +106,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   const safe=getComputedStyle(document.body);
   const outer=Math.max(240,width-(width<700?18:36)-Math.ceil(parseFloat(safe.paddingLeft)+parseFloat(safe.paddingRight)));
   // Anchor the camera to the viewport. Cards, speech and controls have different heights.
-  const reserve=narrow?55:keyboard?(typing?session?201:173:260):width<=730?(h<=660?268:286):h<=660?273:301;
+  const reserve=narrow?55:keyboard?(typing?ai?201:173:260):width<=730?(h<=660?268:286):h<=660?273:301;
   let side=0,w,hpic;
   if(narrow&&!keyboard){
    side=Math.min(384,Math.max(265,Math.round(outer*.39)));
@@ -180,7 +147,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   if(utter){utter.onend=utter.onerror=utter.onboundary=null;utter=null;try{speechSynthesis.cancel()}catch{}}
  }
  function localVoice(s){
-  if(!synthVoice||!synthVoice.localService||!$('readAloud').checked||s.kind==='你'||s.pose==='hush'||s.pause||sound.muted||!isHere())return;
+  if(!active||!synthVoice||!synthVoice.localService||!$('readAloud').checked||s.kind==='你'||s.pose==='hush'||s.pause||sound.muted||!isHere())return;
   try{
    const vocal=new SpeechSynthesisUtterance(s.str);
    utter=vocal;vocal.voice=synthVoice;vocal.lang=synthVoice.lang;vocal.rate=1;vocal.pitch=1.03;
@@ -254,6 +221,11 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   page(s,0);lastDraw=-10;
  }
  function suggestions(msg=''){
+  if(lane==='daily'){
+   if(!msg)return [['聊聊今天',smallTalk[0][0]],['问问诺亚',curious[0]]];
+   if(/辛苦|忙|累|难过|心情/.test(msg))return [['听我说说','我想再说一会儿，你先听我说，好吗？'],['轻松一点',smallTalk[1][0]]];
+   return [['接着聊','可以多和我说一点吗？'],['换个话题',smallTalk[2][0]]];
+  }
   const direct=/周末|放假|休息日|假期/.test(msg);
   const work=/作品|项目|创作|动画|游戏/.test(msg);
   const social=/相处|恋爱|约会|关心|一起|关系/.test(msg);
@@ -268,7 +240,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  function choices(opts=localPick){
   localPick=opts.slice(0,3);
   if(ai){
-   starters=suggestions(history.at(-2)?.content);
+   starters=suggestions(client.last);
    pick=['askFirst','askSecond','toast'];
   }else pick=localPick;
 
@@ -317,9 +289,20 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
    dy:2.25*lookDown+nod*(joy?3.43:2.13)+.8*slow+.7*pulse-.54*g,
    grin:smile*(.21+.79*g)+.27*pulse-(thinking?.23:0),blush:(shy?.72:joy?.37:.13)*g,blink,lips};
  }
+ function updateSend(){
+  clearTimeout(cooldown);
+  const left=client?.remaining()||0,locked=left>0;
+  $('send').disabled=!!waiting||locked||!draft.value.trim();
+  text('seconds',locked&&left<100?left+'s':locked?Math.ceil(left/60)+'m':'');
+  show('seconds',locked);
+  $('send').setAttribute('aria-label',locked?left+' 秒后可发送':'发送');
+  $('send').title=locked?'还有 '+left+' 秒可以再聊':ai&&!client.ready?'确认后发送':'发送';
+  if(locked&&active)cooldown=setTimeout(updateSend,Math.min(left>120?15000:500,left*1000));
+ }
  function viewMode(){
   stage.dataset.path=current;stage.dataset.mode=ai?'ai':'local';
-  stage.dataset.session=session?'open':'none';
+  stage.dataset.lane=lane;
+  stage.dataset.session=client?.ready?'open':'none';
   stage.dataset.waiting=waiting||'idle';
   document.documentElement.dataset.scene=active?'story':'soda';
   const busy=!!waiting,gate=work==='allow',cards=work==='cards',talk=work==='talk',playing=!!cut;
@@ -331,22 +314,30 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   show('replayLine',!gate&&!cards&&!playing&&!busy&&!!speech&&speech.pages.length===1);
   show('nextLine',!gate&&!cards&&!playing&&!busy&&!!speech&&speech.pages.length>1);
   show('captionBox',talk||playing);
-  $('goBack').disabled=busy;
-  $('backlog').disabled=busy;$('rules').disabled=busy;
-  for(const id of ['connect','adult','agree','neverMind','option0','option1','option2','cards','modeSwitch','restartDate'])$(id).disabled=busy;
-  draft.readOnly=busy;
-  $('send').disabled=busy||!draft.value.trim();
-  $('withdraw').disabled=busy||playing;
-  $('draft').placeholder=ai?'发给 AI…':'写给诺亚…';
-  $('modeSwitch').querySelector('span').textContent=ai?'回剧情':session?'继续 AI':'AI 对话';
-  $('modeSwitch').title=ai?'回到本地剧情':'切换到 AI 对话';
-  $('modeSwitch').setAttribute('aria-pressed',String(ai));
-  $('talkOpen').classList.toggle('hasSession',!!session);text('meetLabel',session?'继续聊聊':'恋爱先聊聊');
-  text('connect',waiting==='start'?'正在连接…':'开启 AI 对话');
+  for(const id of ['goBack','backlog','rules','connect','adult','agree','neverMind','option0','option1','option2','cards','modeSwitch','restartDate'])$(id).disabled=busy;
+  for(const item of ['daily','intro']){
+   const tab=$(item+'Tab');
+   tab.disabled=busy||playing;
+   tab.setAttribute('aria-pressed',String(lane===item));
+  }
+  $('introTab').classList.toggle('hasSession',services.intro.ready);
+  draft.readOnly=busy;updateSend();
+  $('withdraw').disabled=$('clearDaily').disabled=busy||playing;
+  draft.placeholder=lane==='daily'?'写给诺亚…':lane==='intro'?'问问站长…':'接着写剧情…';
+  $('modeSwitch').querySelector('span').textContent=ai?'本地剧情':prior==='daily'?'回到日常':'回到恋爱';
+  $('modeSwitch').title=ai?'切换到本地剧情，保留这里的草稿':'返回聊天，保留这里的草稿';
+  $('modeSwitch').setAttribute('aria-pressed',String(!ai));
+  $('talkOpen').classList.toggle('hasSession',!!client?.ready);
+  text('meetLabel',client?.ready?'继续聊聊':'和诺亚聊聊');
+  text('connect','确认并发送');
   text('withdraw',waiting==='exit'?'撤回中…':'结束并撤回');
-  show('withdraw',!!session&&!playing);show('localContinue',talk&&outage&&!!draft.value.trim()&&!busy&&!playing);
+  show('withdraw',lane==='intro'&&client.ready&&!playing&&!gate);
+  show('clearDaily',lane==='daily'&&!playing&&!gate&&(client.ready||!!turns.length||!!draft.value));
+  show('localContinue',talk&&outage&&!!draft.value.trim()&&!busy&&!playing);
   show('sceneFoot',!playing);
-  text('statusNote',cards?'只填草稿，不会自动发送。':outage?'':busy?waiting==='chat'?'等候 AI 回复…':'正在处理…':ai?'AI 对话 · 点发送才会提交':session?'本地剧情 · 会话保留中':'轻点诺亚，或碰一下你手边的杯子');
+  const hint=lane==='daily'?client.ready?'日常聊天 · 仅清空本页':'日常聊天 · 首次发送前需确认':
+   lane==='intro'?client.ready?'恋爱先聊聊 · 可撤回':'恋爱先聊聊 · 聊聊站长':'本地剧情 · 不联网';
+  text('statusNote',cards?'选中只填草稿。':outage?'':busy?waiting==='chat'?'在等诺亚回应…':'正在处理…':hint);
   $('voice').setAttribute('aria-pressed',String(!sound.muted));
   $('voice').title=sound.muted?'开启原声':'静音';
   $('voice').setAttribute('aria-label',$('voice').title);
@@ -355,8 +346,8 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   for(const id of ['respond','cheers'])show(id,active&&talk&&!busy&&!playing);
   $('cheers').classList.toggle('call',current==='raise');
   show('filmLink',!embedded&&!isFile);
-  $('restartDate').disabled=!!session||!!cut||busy;
-  $('restartDate').title=session?'结束并撤回后可以重玩':'从开场重玩';
+  show('restartDate',!ai);
+  $('restartDate').disabled=ai||!!cut||busy;
   if(playing)text('clipPause',cut.paused?'继续':'暂停');
   if(active)resize();
  }
@@ -476,94 +467,170 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   const f=trail.flavor;
   text('cardFlavor',names[f]+'汽水');
   $('askOwner').setAttribute('aria-pressed',String(!side));$('tellMe').setAttribute('aria-pressed',String(!!side));
-  text('topicText',(side?questions[f]:topics[f].lines)[cardNo]);
+  const daily=lane==='daily';
+  text('askOwner',daily?'聊聊今天':'了解站长');text('tellMe',daily?'问问诺亚':'我的期待');
+  text('topicText',(daily?(side?curious:smallTalk[f]):(side?questions[f]:topics[f].lines))[cardNo]);
   $('takeCard').disabled=!!draft.value.trim();
   if(draft.value.trim())tell('已有草稿，先送出或清空再来抽吧。');
  }
  function dryRun(raw){
   const msg=raw.trim();if(!msg)return;
-  ai=false;outage=false;draft.value='';tell('');
+  if(ai)return;
+  outage=false;draft.value='';tell('');
   add('你',msg,'本地剧情');go(match(msg,current),false);
  }
- function demoAI(){
-  if(waiting||cut)return;
-  if(!session){work='allow';tell('');stopVoice();viewMode();return}
-  ai=!ai;
-  if(!outage)tell('');
-  viewMode();
-  if(ai)draft.focus({preventScroll:true});
+ function resetGate(){
+  work='talk';$('permission').reset();text('draftPreview','');tell('');
  }
- function forget(msg){
-  clearTimeout(expiry);stopVoice();
-  session='';pending=null;history=[];since=0;waiting='';outage=false;ai=false;
-  turns=[];draft.value='';$('permission').reset();$('transcript').replaceChildren();
-  cardNo=side=0;work='talk';reset(readCup());current='start';
+ function remember(){
+  const {flavor,form,...memory}=trail;
+  seats.set(lane,{value:draft.value,turns,lastTalk,localPick,current,memory,side,cardNo,outage,
+   failed:outage?$('dialogue').textContent:''});
+ }
+ function restore(){
+  const seat=seats.get(lane);
+  const {flavor,form}=trail;
+  reset({flavor,form});Object.assign(trail,seat?.memory||{});
+  turns=seat?.turns||[];outage=!!seat?.outage;
+  current=seat?.current||'start';side=seat?.side||0;cardNo=seat?.cardNo||0;
+  draft.value=seat?.value||'';speech=null;lastTalk=null;
+  const initial=scene.start();
+  localPick=seat?.localPick||initial.options;
+  if(outage)drawText('窗边',seat.failed,'未收到回复');
+  else if(seat?.lastTalk){
+   const t=seat.lastTalk;reply(t.msg,t.pose,t.kind,false);
+  }else opening();
+  if(active)viewMode();
+ }
+ function opening(){
+  if(lane==='daily')reply('你来啦。今天，有什么想跟我说的吗？','warm','开场',false);
+  else if(lane==='intro')reply('想先认识一下站长，还是聊聊你喜欢的相处方式？','curious','开场',false);
+  else{const line=scene.start();reply(line.text,line.pose,'本地剧情',false)}
+ }
+ function changeLane(next){
+  if(waiting||cut||!active)return;
+  if(isFile&&next!=='local'){tell('这是离线剧情，请从网站打开 AI 聊天。');return}
+  expireIfNeeded();
+  const gate=work==='allow';resetGate();
+  if(lane===next){viewMode();if(gate)draft.focus();return}
+  stopVoice();draft.blur();remember();
+  lane=next;ai=next!=='local';client=services[next];if(ai)prior=next;
+  restore();lastDraw=-10;
+  $('transcript').replaceChildren();
+ }
+ function erase(){
+  stopVoice();resetGate();
   if(cut){cut=null;sound.stop()}
-  const a=scene.start();choices(a.options);reply(a.text,a.pose,'本地剧情',false);
-  viewMode();tell(msg);
+  seats.delete(lane);$('transcript').replaceChildren();restore();
  }
- function valid(){
-  if(!session||waiting)return !!session;
-  if(Date.now()-since<1800000)return true;
-  forget('AI 会话已到时，聊天和草稿已清空。');return false;
+ function resetPage(){
+  generation++;stopVoice();clearTimeout(expiry);clearTimeout(cooldown);
+  services.intro.clear();services.daily.clear();seats.clear();
+  waiting='';first=true;
+  if(panel.open)panel.close();
+  erase();
  }
- function problem(e,start=false){
-  if(e.status===429)return '发送过快或今日共享额度已用完。';
-  if(e.status===503)return 'AI 暂时没有接通（503）。';
-  if(e.status===400)return '这句话没被接受，请缩短或改写。';
+ function expireIfNeeded(){
+  clearTimeout(expiry);
+  const t=services.intro;
+  if(!t.ready)return;
+  if(!t.expired()){expiry=setTimeout(expireIfNeeded,t.expiresIn+50);return}
+  if(lane==='intro'&&waiting)return;
+  t.clear();seats.delete('intro');
+  $('introTab').classList.remove('hasSession');
+  if(lane==='intro'){
+   erase();tell('恋爱会话已到时。聊天和草稿已清空。');
+   if(panel.open&&!$('transcript').hidden)recent();
+  }
+ }
+ function problem(e){
+  if(e.duplicate)return e.state==='pending'?'这句话还在处理中。':'这句话已经提交过了。';
   if(e.code==='origin_denied')return '请从网站正式地址打开。';
-  if(e.name==='AbortError')return '等候超时。';
-  return start?'暂时无法开始 AI 对话。':'暂时没有收到 AI 回复。';
+  if(e.code==='expired')return '这期日常聊天服务已到期。';
+  if(e.code==='invalid_context')return '上文未被接受。可以先清空再聊。';
+  if(e.status===401)return '会话凭证已到期。';
+  if(e.status===400)return '这句话没被接受，请缩短或改写。';
+  if(e.name==='AbortError'||e.code==='upstream_timeout')return '等候回复超时。';
+  if(lane==='daily'){
+   if(e.code==='user_day_limit')return '今天的 10 次日常聊天已用完。';
+   if(e.code==='ip_day_limit')return '所在网络今天的次数已用完。';
+   if(e.code==='monthly_call_limit'||e.code==='lifetime_call_limit')return '这期聊天额度已用完。';
+   if(e.code==='daily_call_limit')return '全站今天的次数已用完。';
+   if(e.status===429)return '发送较快或额度已用完。';
+   if(e.status===503)return '日常聊天暂时连不上（503）。';
+   if(e.code==='upstream_failed')return '聊天服务暂时没有回应。';
+  }else{
+   if(e.status===429)return '发送较快或共享额度已用完。';
+   if(e.status===503)return '恋爱先聊聊暂时连不上（503）。';
+  }
+  return '暂时没收到回复。';
+ }
+ function requestConsent(msg){
+  work='allow';stopVoice();$('permission').reset();tell('');
+  text('draftPreview',msg);
+  text('gateName',lane==='daily'?'日常聊天':'恋爱先聊聊');
+  text('gateNote',lane==='daily'?'每天 10 次，间隔 15 秒。附页面路径，无法撤回。请勿填写隐私。':
+   '全站每天共享 1 美元额度，可结束并撤回。请勿填写隐私。');
+  viewMode();$('adult').focus({preventScroll:true});
+  $('draftPreview').scrollTop=0;
+  requestAnimationFrame(()=>{if(work==='allow')$('connect').scrollIntoView({block:'nearest'})});
  }
  async function connect(e){
-  e.preventDefault();if(waiting||session||work!=='allow'||!$('adult').checked||!$('agree').checked)return;
-  if(isFile){tell('本地文件只演出剧情。请在正式网站开启 AI 对话。');return}
-  waiting='start';tell('');viewMode();
-  try{
-   session=await start();since=Date.now();
-   expiry=setTimeout(valid,1800100);pending=null;history=[];outage=false;
-   $('permission').reset();ai=true;work='talk';
-   reply(draft.value.trim()?'想好怎么说了吗？等你点发送。':'坐近一点吧。想了解站长，还是想说说你的期待？','curious','开场',false);
-   tell(draft.value.trim()?'点发送才会把草稿交给 AI。':'选话题填入草稿，也可以自己写。',4100);
-  }catch(e){tell(problem(e,true)+'可以回到本地剧情。')}
-  finally{waiting='';viewMode()}
+  e.preventDefault();
+  if(waiting||!active||!ai||work!=='allow'||!$('adult').checked||!$('agree').checked)return;
+  const msg=draft.value.trim();
+  if(!msg||msg!==$('draftPreview').textContent||enc.encode(msg).length>1200){
+   resetGate();viewMode();tell('草稿有变，请重新确认。');return;
+  }
+  resetGate();
+  await submitAI(msg,true);
  }
- async function send(e){
+ function send(e){
   e.preventDefault();const msg=draft.value.trim();
   if(waiting||!active||!msg||cut||work!=='talk')return;
-  if(encoder.encode(msg).length>1200){tell('消息太长啦，试着分两次说。');return}
+  if(enc.encode(msg).length>1200){tell('消息太长啦，试着分两次说。');return}
   draft.blur();
   if(!ai){dryRun(msg);return}
-  if(!valid())return;
-  if(!pending||pending.message!==msg)pending={message:msg,requestId:requestID(),history:history.map(row=>({...row}))};
+  if(client.expired()){expireIfNeeded();return}
+  if(client.remaining()){updateSend();return}
+  if(!client.ready){requestConsent(msg);return}
+  return submitAI(msg,false);
+ }
+ async function submitAI(msg,consent){
+  if(isFile||waiting||!active||!ai||client.remaining()||cut)return;
+  const turn=generation;
   waiting='chat';tell('');stopVoice();speech=null;outage=false;viewMode();
   drawText('诺亚','我在听。让我想一想……','等候');lastDraw=-10;
   try{
-   const answer=await post('/v1/intro/guest/chat',pending,session);
-   if(answer.duplicate)throw Object.assign(Error('duplicate'),{duplicate:true});
-   if(typeof answer.reply!=='string'||!answer.reply.trim())throw Error('missing_reply');
-   const result=answer.reply.trim();
-   history.push({role:'user',content:brief(msg)},{role:'assistant',content:brief(result)});
-   history=history.slice(-4);pending=null;draft.value='';
-   add('你',msg,'AI 对话');choices(['care','drink','askCard']);
+   const result=await client.submit(msg,consent);
+   if(turn!==generation)return;
+   draft.value='';
+   add('你',msg,lane==='daily'?'日常聊天':'恋爱先聊聊');
    reply(result,emphasis(result),'AI 回复');
   }catch(err){
-   if(err.status===401){forget('访客会话已结束，请重新开启。');return}
-   outage=true;
-   const cause=err.duplicate?'这句话之前已提交过。':problem(err);
-   drawText('窗边',cause+'草稿还在，不会自动重发。','未收到回复');
-   tell('');
-  }finally{waiting='';valid();viewMode()}
+   if(turn!==generation)return;
+   if(err.status===401&&lane==='intro'&&client.ready){
+    client.clear();erase();tell('访客会话已结束，请重新开启。');return;
+   }
+   outage=true;lastTalk=null;mood='soft';
+   drawText('窗边',problem(err)+'草稿还在，不会自动重发。','未收到回复');
+  }finally{
+   if(turn===generation){waiting='';expireIfNeeded();viewMode()}
+  }
  }
  async function withdraw(){
-  if(waiting||!session||cut)return;
+  if(waiting||lane!=='intro'||!client.ready||cut)return;
+  const turn=generation;
   waiting='exit';stopVoice();tell('');viewMode();
   try{
-   const r=await post('/v1/intro/guest/withdraw',{},session);
-   if(r.withdrawn!==true)throw Error('unconfirmed');
-   forget('本轮已结束并撤回，对话和草稿已清空。');
-  }catch{tell('还未收到撤回确认。请再试一次。')}
-  finally{waiting='';viewMode()}
+   await client.end();
+   if(generation===turn){erase();tell('恋爱会话已撤回，聊天和草稿已清空。')}
+  }catch{if(generation===turn)tell('还未收到撤回确认。请再试一次。')}
+  finally{if(generation===turn){waiting='';expireIfNeeded();viewMode()}}
+ }
+ function clearDaily(){
+  if(lane!=='daily'||waiting||cut)return;
+  client.clear();erase();tell('已清空本页日常对话和草稿。',3600);
  }
  function recent(){
   const box=$('transcript');box.replaceChildren();
@@ -602,11 +669,12 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   wasPlaying=stopGame();active=true;
   document.body.classList.add('atTable');show('dateNav',true);show('meet',true);
   if(embedded)document.documentElement.classList.add('fromFilm');
-  if(!first)valid();
-  if(first||(!session&&!outage&&!draft.value.trim()&&(entryTag!==keyBefore)&&(c.state==='end'||c.form!=='N'||c.flavor!==trail.flavor))){
+  if(!first)expireIfNeeded();
+  if(first||(!ai&&!outage&&!draft.value.trim()&&(entryTag!==keyBefore)&&(c.state==='end'||c.form!=='N'||c.flavor!==trail.flavor))){
    const initial=first;
    first=false;work='talk';reset(c);current='start';cardNo=c.answer||0;
-   if(c.answer){
+   if(ai){localPick=scene.start().options;opening()}
+   else if(c.answer){
     current=['start','good','tired','stay'][c.answer];
     go(current,false);
    }else if(c.form!=='N')go('after',false);
@@ -642,8 +710,11 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  }
  for(let i=0;i<3;i++)press('option'+i,()=>{if(work==='talk'&&pick[i])go(pick[i])});
  press('talkOpen',enter);press('goBack',leave);
- press('modeSwitch',demoAI);
- press('neverMind',()=>{work='talk';$('permission').reset();tell('');viewMode()});
+ press('dailyTab',()=>changeLane('daily'));
+ press('introTab',()=>changeLane('intro'));
+ press('modeSwitch',()=>changeLane(ai?'local':prior));
+ press('clearDaily',clearDaily);
+ press('neverMind',()=>{resetGate();viewMode();draft.focus({preventScroll:true})});
  press('respond',react);
  press('cheers',()=>go('toast'));
  press('voice',()=>{
@@ -655,8 +726,8 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  press('clipSkip',finishClip);press('clipPause',()=>{if(cut)toggleCut(!cut.paused)});
  press('rules',()=>diary(true));press('backlog',()=>diary(false));press('closeDiary',closeDiary);
  press('restartDate',()=>{
-  if(waiting||cut||session)return;
-  closeDiary();turns=[];work='talk';ai=false;reset(readCup());side=cardNo=0;
+  if(waiting||cut||ai)return;
+  closeDiary();seats.delete('local');turns=[];work='talk';reset(readCup());side=cardNo=0;draft.value='';
   go('start',false);
  });
  panel.addEventListener('cancel',e=>{e.preventDefault();closeDiary()});
@@ -672,18 +743,24 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   if(waiting)return;
   if(draft.value.trim()){tell('已有草稿，先送出或清空再选吧。',2700);return}
   draft.value=content;work='talk';viewMode();
-  tell(ai?'草稿可以改。点发送才交给 AI。':'当前走本地剧情，问 AI 请先切换。',4200);
+  tell(ai?'草稿可以改。点发送才交给 AI。':'只在本地接话，不会发给 AI。',4200);
   draft.focus({preventScroll:true});draft.setSelectionRange(0,0);draft.scrollTop=0;
  }
  press('takeCard',()=>putDraft($('topicText').textContent));
  $('permission').addEventListener('submit',connect);
  $('compose').addEventListener('submit',send);
  press('withdraw',withdraw);
- press('localContinue',()=>{if(!waiting&&outage)dryRun(draft.value)});
+ press('localContinue',()=>{
+  if(waiting||!outage||cut||!draft.value.trim())return;
+  const line=draft.value,prev=seats.get('local')?.value||'';
+  changeLane('local');dryRun(line);draft.value=prev;viewMode();
+ });
  draft.addEventListener('input',()=>{
   wrapDraft();
-  if(!waiting){$('send').disabled=!draft.value.trim();
-   if(outage&&draft.value.trim()!==pending?.message){
+  if(!waiting){
+   updateSend();
+   show('clearDaily',lane==='daily'&&(client.ready||!!turns.length||!!draft.value));
+   if(outage&&draft.value.trim()!==client?.attempted){
     outage=false;tell('');
     if(!speech)drawText('诺亚','嗯，我在。等你想好再说。','本地剧情');
     viewMode();
@@ -701,7 +778,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   if(e.key==='Escape'){
    if(e.target===draft){draft.blur();return}
    if(waiting)return;
-   if(work!=='talk'){work='talk';$('permission').reset();tell('');viewMode();return}
+   if(work!=='talk'){resetGate();viewMode();return}
    if(cut){finishClip();return}leave();return;
   }
   if(e.target.closest?.('input,textarea,select,[contenteditable]')||waiting)return;
@@ -712,13 +789,13 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  });
  function watchVisibility(){
   if(!active)return;
-  if(hiddenByFilm||document.hidden)hold();else{valid();resize();unhold()}
+  if(hiddenByFilm||document.hidden)hold();else{expireIfNeeded();updateSend();resize();unhold()}
  }
  if(frameOwner)frameOwner.addEventListener('movie-visibility',()=>{hiddenByFilm=frameOwner.hidden;watchVisibility()});
  document.addEventListener('visibilitychange',watchVisibility);
  window.addEventListener('pagehide',()=>{
   stopVoice();if(active)hold();
-  if(!waiting){if(active)forget('');else{session='';pending=null;history=[];turns=[];draft.value='';first=true;clearTimeout(expiry)}}
+  resetPage();
  });
  window.addEventListener('pageshow',()=>{if(active){resize();unhold()}});
  return {enter,tick};

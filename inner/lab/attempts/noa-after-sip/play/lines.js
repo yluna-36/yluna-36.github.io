@@ -38,7 +38,7 @@ function WindowLines(){
   hobby:()=>nod('要聊作品，我会问「哪一个小细节，你改了很久，最后只有自己发现？」','curious',['ask','create','firstDate']),
   create:()=>nod('那你也带一件自己做过的小东西吧。可以是一张照片，或者一顿很漂亮的晚饭。','warm',['share','firstDate','drink']),
   weekend:()=>nod('站长的周末安排，我这里没有确切记录。换你来约一个下午，你会选哪里？','curious',['walk','book','film']),
-  ask:()=>nod('想问站长的事，可以选一张话题卡改一改。切到 AI 对话后，等你点发送我才会去问。','warm',['askCard','firstDate','care']),
+  ask:()=>nod('想问站长的事，点上面的「恋爱先聊聊」吧。那边有一叠话题卡，想好再发。','warm',['askCard','firstDate','care']),
   firstDate:()=>nod('想象一下，第一次见面只有一个小时。你想和对方怎么度过？','curious',['walk','book','film']),
   walk:()=>set('date','walk',nod('河边有两条路。一条亮着一长串小灯，另一条能听见脚下的雪声。走哪边？','curious',['lights','snow','invite'])),
   lights:()=>set('detail','lights',nod('那走有灯的那边。等走到最后一盏灯，就问对方要不要再多走一小段。','warm',['closer','invite','slow'])),

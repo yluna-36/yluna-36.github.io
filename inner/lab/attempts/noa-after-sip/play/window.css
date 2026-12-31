@@ -90,8 +90,8 @@ body.atTable{position:fixed;inset:var(--topInset,0px) 0 auto;overflow:hidden;ove
 .dateBrand,.dateTools,.nameLine,.deckTools,.diaryHead,.gateHead,.deckHead,.guideActions,#sceneFoot,.pen{display:flex;align-items:center}
 .dateBrand{position:absolute;left:50%;transform:translateX(-50%);gap:11px;white-space:nowrap;color:#fbe7cf}
 .dateBrand svg{width:40px;height:21px;filter:drop-shadow(0 1px 7px #789ad244)}
-.dateBrand h2{font:600 clamp(18px,1.4vw,23px)/1.3 var(--serif);letter-spacing:.12em;margin:0}
-.dateBrand span{padding-left:16px;margin-left:4px;color:#bebed2;font:500 12px/1.12 var(--sans);letter-spacing:.22em;border-left:1px solid #cbb2b557}
+
+
 .dateTools{gap:2px}
 #dateNav #voice[aria-pressed=false]{color:#999ab4}
 #dateNav button:hover,.atTable .nameLine button:hover,#cards:hover,#modeSwitch:hover,.diaryHead button:hover{background:#e8d2ed13;color:white}
@@ -151,7 +151,7 @@ body.atTable{position:fixed;inset:var(--topInset,0px) 0 auto;overflow:hidden;ove
 #meet #localContinue{min-height:36px;font-size:12px;padding:0 9px;margin-right:auto}
 #notice{color:#ffe1b9;letter-spacing:.025em;font-size:12px;line-height:1.45;margin:0 0 3px}
 #sceneFoot:has(#notice:not([hidden])) #statusNote{display:none}
-#sceneFoot #withdraw{margin-left:auto}
+#sceneFoot :is(#withdraw,#clearDaily){margin-left:auto}
 #meet[data-mode=ai] #statusNote{color:#acdfff}
 #notice:not([hidden]){margin:2px 0;flex:1}
 #sceneFoot:has(#notice:not([hidden])):has(#localContinue:not([hidden])){flex-wrap:wrap}
@@ -190,11 +190,11 @@ body.atTable{position:fixed;inset:var(--topInset,0px) 0 auto;overflow:hidden;ove
 .guideActions{margin-top:10px}
 .guideActions>*{flex:1}
 @media(max-width:730px){
- #datePlace{display:none}
+
  #dateNav{padding:0 0 3px}
  #dateNav #goBack{font-size:13px}
- #dateNav .dateBrand{left:46%;gap:5px}
- .dateBrand h2{letter-spacing:.055em;font-size:17px}
+
+
  .dateBrand svg{width:29px;height:18px}
  #dateNav .dateTools{gap:0}
  #dateNav .dateTools button{min-width:35px}
@@ -214,7 +214,7 @@ body.atTable{position:fixed;inset:var(--topInset,0px) 0 auto;overflow:hidden;ove
  .nameLine strong{font-size:15px}
 }
 @media(max-width:385px){
- #dateNav .dateBrand{left:44%}
+
  .dateBrand svg{display:none}
  #dateNav .dateTools button{min-width:33px}
  #meet{padding:0 10px 6px}
@@ -243,7 +243,7 @@ body.atTable{position:fixed;inset:var(--topInset,0px) 0 auto;overflow:hidden;ove
 .wideDate #permission label{font-size:13px}
 .wideDate #deck .deckHead{gap:1px}
 .wideDate #cardFlavor{display:none}
-.compactTitle #datePlace{display:none}
+
 .tinyDate .atTable #dateNav{min-height:40px;height:40px;padding:0}
 .tinyDate .atTable #dateNav button{height:40px;min-height:40px}
 .tinyDate.writingDate #meet{z-index:3}
@@ -270,11 +270,85 @@ body.atTable{position:fixed;inset:var(--topInset,0px) 0 auto;overflow:hidden;ove
  #modeSwitch svg{display:none}
  #modeSwitch{padding-inline:6px}
  #modeSwitch span{letter-spacing:0}
- #dateNav .dateBrand{left:43%}
- #dateNav .dateBrand h2{font-size:16px;letter-spacing:.02em}
+
+
  #dateNav #goBack{padding-right:0;gap:1px;font-size:12px}
 }
 .tinyDate #compose{margin:4px 0 0}
 .tinyDate #meet{padding-bottom:3px}
 .atTable #meet #draft.wrapped{line-height:20px;padding-block:2px;scrollbar-width:thin;overflow-y:auto}
 @media(prefers-reduced-motion:reduce){.atTable *{animation:none!important;transition:none!important}}
+
+/* Both chats share the picture. The third, local path has its own drafting space. */
+#dateNav .dateBrand{position:static;transform:none;min-width:0;flex:1;justify-content:center;gap:12px}
+#dateNav .modes{display:flex;gap:6px;align-items:center;min-width:0}
+#dateNav .modes button{
+ min-width:0;flex:none;padding:0 14px;font:500 15px/1.35 var(--sans);letter-spacing:.065em;
+ color:#bcbdd5;position:relative;border-radius:8px;transition:color .15s,background .15s;
+}
+#dateNav .modes button[aria-pressed=true]{color:#ffe3ba;font-weight:650;background:linear-gradient(0deg,#d3847130,transparent 91%)}
+#dateNav .modes button[aria-pressed=true]::after{content:"";position:absolute;inset:auto 19% 2px;height:2px;border-radius:3px;background:linear-gradient(90deg,#f6bfb6,#ffe8b7)}
+#dateNav #introTab.hasSession::before{content:"";width:5px;height:5px;background:#acdfff;position:absolute;right:3px;top:7px;border-radius:50%}
+#modeSwitch[aria-pressed=true]{background:#5d314855;color:#ffe5ed;border-color:#f8bbc488}
+#modeSwitch[aria-pressed=false]{background:#4a557c3b;color:#d6d8e9;border-color:#c4c4fc44}
+#meet[data-lane=intro] .pen{border-color:#efb3c777}
+#meet[data-lane=intro] #send:not(:disabled){color:#ffd2da}
+#seconds{font-size:12px;font-variant-numeric:tabular-nums}
+#seconds:not([hidden])+svg{display:none}
+#send:has(#seconds:not([hidden])){opacity:.93;color:#bde1fd}
+#draftPreview{
+ line-height:1.45;font-size:14px;border-left:2px solid #f6beac;
+ padding:3px 10px;max-height:3.4em;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;
+ color:#f5f0f7;background:#12142970;user-select:text;-webkit-user-select:text;margin:1px 0 5px;
+}
+#permission label{min-height:28px;padding:4px 0}
+#permission small{padding-bottom:7px}
+#meet[data-panel=allow] #permission{padding-top:1px}
+#meet[data-panel=allow] #desk{padding-bottom:2px}
+#sceneFoot button{flex-shrink:0}
+#sceneFoot #clearDaily{color:#d2d4e8}
+#meet[data-lane=intro] #statusNote{color:#efc7d4}
+.compactTitle #dateNav .dateBrand svg{display:none}
+.compactTitle #dateNav .modes{gap:0}
+.compactTitle #dateNav .modes button{font-size:14px;letter-spacing:.025em;padding:0 8px}
+@media(min-width:731px){
+ #dateNav #goBack{width:124px;justify-content:flex-start}
+ .compactTitle #dateNav #goBack{width:auto}
+}
+@media(max-width:730px){
+ #dateNav #goBack{font-size:13px;padding:0;gap:2px}
+ #dateNav .dateBrand svg{display:none}
+ #dateNav .modes{gap:1px}
+ #dateNav .modes button{padding:0 10px;letter-spacing:.015em;font-size:14px}
+ #dateNav .dateTools{gap:0}
+ #dateNav .dateTools button{min-width:34px}
+ #permission small{font-size:11.5px}
+}
+@media(max-width:386px){
+ #dateNav #goBack{font-size:12px}
+ #dateNav .dateTools button{min-width:32px}
+ .compactTitle #dateNav .modes button{padding:0 6px;font-size:13px;letter-spacing:.01em}
+}
+@media(max-width:348px){
+ .compactTitle #dateNav .modes button{padding:0 4px;font-size:12px;letter-spacing:0}
+ #dateNav .dateTools button{min-width:30px}
+ #dateNav #goBack{font-size:12px;letter-spacing:0;gap:0}
+ #dateNav #goBack svg{width:11px}
+ #dateNav #introTab.hasSession::before{right:1px}
+}
+@media(max-width:309px){
+ #dateNav #goBack{min-width:30px}
+ #returnLabel{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #dateNav #goBack svg{width:19px}
+}
+.slimDate #permission label{font-size:13px;min-height:25px;padding-block:2px}
+.slimDate #permission small{font-size:11px;line-height:1.38;padding-block:1px 4px}
+.slimDate #draftPreview{font-size:13px;max-height:2em;margin-bottom:4px}
+.slimDate .gateHead strong{font-size:16px}
+@media (max-height:450px){#connect{min-height:40px}}
+
+.slimDate #meet[data-panel=allow] #permission{padding-block:0}
+.slimDate #meet[data-panel=allow] #desk{padding-bottom:0}
+.slimDate #meet[data-panel=allow] #connect{min-height:39px}
+.slimDate #meet[data-panel=allow] .gateHead button{min-height:32px}
+#dateNav .dateBrand .modes button:disabled{cursor:default}
