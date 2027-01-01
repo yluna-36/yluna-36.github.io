@@ -51,7 +51,7 @@ function WinterChats(){
  function listen(info,bearer,answer){
   if(!info||typeof info.ticket!=='string'||!/^[\w-]{32}$/.test(info.ticket)||
     typeof info.line!=='string'||!info.line||info.line.length>40||!answer.includes(info.line)||
-    !/[ぁ-ゖ]/u.test(info.line)||!Number.isFinite(info.ttl))return null;
+    !/[ぁ-ゖァ-ヺ]/u.test(info.line)||!Number.isFinite(info.ttl))return null;
   const {ticket,line}=info,until=Date.now()+Math.min(info.ttl,180000);
   let started=false,ended=false;
   function fetchClip(action,signal){
@@ -73,12 +73,13 @@ function WinterChats(){
     if(signal.aborted)abort();else signal.addEventListener('abort',abort,{once:true});
    });
    started=true;
-   for(let n=0;n<27&&!signal.aborted&&!ended;n++){
+   for(let n=0;n<66&&!signal.aborted&&!ended;n++){
     const r=await fetchClip(n?'read':'start',signal);
     if(r.status===200&&r.headers.get('Content-Type')==='audio/wav'&&Number(r.headers.get('Content-Length'))<=1024044){
      const b=await r.arrayBuffer();ended=true;
      if(b.byteLength>1024044||b.byteLength<6444)throw Error('audio');
-     return b;
+     const cues=r.headers.get('X-Noa-Lips')||'';
+     return {audio:b,cues:/^[aiueonmx]{1,800}$/.test(cues)?cues:''};
     }
     if(r.status!==202){
      if(!n&&[429,503].includes(r.status))started=false;
@@ -86,8 +87,8 @@ function WinterChats(){
      throw Error(r.status===410?'expired':r.status===429?'busy':'offline');
     }
     const q=await r.json();
-    progress(q.state==='working'?'正在配音':'等候配音');
-    await wait(Math.max(4000,Math.min(6000,Number(q.pollMs)||4500)));
+    progress(q.state==='working'?'正在配音':'等待接单');
+    await wait(Math.max(1550,Math.min(5500,Number(q.pollMs)||4000)));
    }
    throw Error('timeout');
   }
