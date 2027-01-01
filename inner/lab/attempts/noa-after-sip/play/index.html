@@ -7,7 +7,7 @@
 <title>和诺亚聊聊 · 雪夜的汽水 | YLUNA</title>
 <meta name="description" content="和诺亚自由聊天，也可以切到「恋爱先聊聊」了解站长，在同一个镜头里看她的反应。还可以和她碰杯，收集十九个瞬间。"><meta name="theme-color" content="#111529"><link rel="icon" href="data:,">
 <link rel="stylesheet" href="./view.css">
-<link rel="stylesheet" href="./window.css?v=sip16">
+<link rel="stylesheet" href="./window.css?v=sip19">
 <link rel="preload" href="./art/window.webp" as="image">
 <link rel="preload" href="./art/noa.webp" as="image">
 <link rel="preload" href="./art/chibi.webp" as="image">
@@ -15,9 +15,9 @@
 <script defer src="./load.js"></script>
 <script defer src="./winter.js?v=window2"></script>
 <script defer src="./lines.js?v=seats1"></script>
-<script defer src="./chats.js?v=sip18"></script>
-<script defer src="./sip.js?v=sip18"></script>
-<script defer src="./guest.js?v=sip16"></script>
+<script defer src="./chats.js?v=sip19"></script>
+<script defer src="./sip.js?v=sip19"></script>
+<script defer src="./guest.js?v=sip19"></script>
 <script defer src="./play.js?v=seats1"></script>
 </head>
 <body>
@@ -135,7 +135,7 @@
    <div class="nameLine">
     <svg class="gem" aria-hidden="true"><use href="#ic-star"></use></svg><strong id="speaker">诺亚</strong>
     <span id="sourceMark">剧情</span><i></i>
-    <button id="sipAsk" type="button" title="把日语回复的要求填进草稿" hidden>用日语聊</button>
+    <button id="sipAsk" type="button" aria-pressed="false" title="设置本次聊天的日语配音" hidden>自动配音</button>
     <button id="sipRead" type="button" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#ic-sound"></use></svg><span id="sipLabel">听诺亚说</span></button>
     <button id="replayLine" type="button" title="重看这句" aria-label="重看这句"><svg aria-hidden="true"><use href="#ic-reset"></use></svg></button>
     <button type="button" id="nextLine" hidden aria-label="下一句"><span></span><svg aria-hidden="true"><use href="#ic-next"></use></svg></button>
@@ -163,7 +163,9 @@
     <label><input type="checkbox" id="adult" required>我已满 18 岁</label>
     <label><input type="checkbox" id="agree" required>同意 AI 处理本模式所发消息及最近两轮对话。</label>
     <small id="gateNote"></small>
-    <button type="submit" id="connect">确认并发送</button>
+    <small id="dubNote">配音开启后，本次聊天仅把诺亚的日语台词发到站长电脑临时合成，自动播放并显示中文字幕。随时可关。</small>
+    <div class="sendOptions"><button type="submit" id="connect" aria-describedby="dubNote">同意配音并发送</button>
+     <button type="submit" id="textSend">仅发文字</button></div>
    </form>
    <section id="deck" hidden aria-label="汽水话题卡">
     <div class="deckHead"><button id="askOwner" type="button" aria-pressed="true">了解站长</button>
@@ -198,9 +200,9 @@
    <p><b>本地剧情</b> 选台词，或者写「想去书店」。按关键词接话，不联系模型。顶部可切回任一聊天模式。</p>
    <p>仅限成年人使用 AI。每种模式首次发送前需要分别同意。话题只填入草稿，发送时附上同模式最近两轮对话。日常聊天还会附上当前页面路径。回复可能有误，请勿填写隐私信息。</p>
    <p>切换模式或回到影片会保留当前页面中的对话和草稿，各模式互不转发。刷新会清空本页记录。收到错误也不会自动重发。「用本地剧情接话」只会把当前这句话用于本地剧情。</p>
-   <p><b>听诺亚说</b> 两种聊天都可以试听日语问候。点「用日语聊」会把语言要求写进草稿，加上问题再发送。诺亚用日语简短回答时，点「听诺亚说」可先看要朗读的第一句。确认后才会把这一句发到站长的电脑临时合成 AI 语音，不另发你的提问和历史。请勿发送隐私。配音时可查看已等待的秒数，随时取消。电脑离线、繁忙或句子不合适时仍可看文字。</p>
-   <p><b>其他声音</b> 碰杯保留原声。设备支持时可以选择本机中文朗读。</p>
-   <label id="readOption" hidden><input type="checkbox" id="readAloud">使用本机中文语音朗读诺亚的台词</label>
+   <p><b>日语配音 · 中文字幕</b> 直接用中文提问。首次选「同意配音并发送」，本次聊天在每次回复后自动给诺亚的日语台词配音。语音由站长的常开电脑临时合成，不另发你的提问和历史。点「自动配音」可关闭，点「取消配音」只取消这一句。选「仅发文字」仍能单独试听。电脑繁忙或没有可读台词时保留文字。</p>
+   <p><b>其他声音</b> 碰杯保留原声。只有本地剧情可以使用设备的中文朗读。</p>
+   <label id="readOption" hidden><input type="checkbox" id="readAloud">本地剧情使用本机中文朗读</label>
    <p><b>快捷键</b> 数字 1、2、3 选回应，空格看下一句，Ctrl / ⌘ + Enter 发送。输入时不会触发剧情快捷键。</p>
    <div class="guideActions"><button id="restartDate" type="button">从开场重玩</button><a id="filmLink" href="../#game">回到原片</a></div>
   </section>

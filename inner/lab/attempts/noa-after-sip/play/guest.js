@@ -143,14 +143,14 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
    show('readOption',!!synthVoice);
   }catch{}
  }
- const japanese=WinterVoice({$,show,text,press,tell,draft,here:isHere,quiet:()=>sound.muted,stopReading,
-  view:()=>({ok:active&&ai&&!waiting&&!cut&&!outage&&work==='talk'&&!isFile,lane,speech,voice:client?.voice,outage})});
+ const japanese=WinterVoice({$,show,text,press,tell,changed:viewMode,here:isHere,quiet:()=>sound.muted,stopReading,
+  view:()=>({ok:active&&ai&&!waiting&&!cut&&!outage&&work==='talk'&&!isFile,lane,speech,client,voice:client?.voice,outage})});
  function stopVoice(){stopReading();japanese.stop()}
  function stopReading(){
   if(utter){utter.onend=utter.onerror=utter.onboundary=null;utter=null;try{speechSynthesis.cancel()}catch{}}
  }
  function localVoice(s){
-  if(s.kind==='AI 回复'&&/[ぁ-ゖァ-ヶ]/u.test(s.str))return;
+  if(s.kind==='AI 回复'||s.kind==='开场')return;
   if(!active||!synthVoice||!synthVoice.localService||!$('readAloud').checked||s.kind==='你'||s.pose==='hush'||s.pause||sound.muted||!isHere())return;
   try{
    const vocal=new SpeechSynthesisUtterance(s.str);
@@ -319,7 +319,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   show('replayLine',!gate&&!cards&&!playing&&!busy&&!!speech&&speech.pages.length===1);
   show('nextLine',!gate&&!cards&&!playing&&!busy&&!!speech&&speech.pages.length>1);
   show('captionBox',talk||playing);
-  for(const id of ['goBack','backlog','rules','connect','adult','agree','neverMind','option0','option1','option2','cards','modeSwitch','restartDate'])$(id).disabled=busy;
+  for(const id of ['goBack','backlog','rules','connect','textSend','adult','agree','neverMind','option0','option1','option2','cards','modeSwitch','restartDate'])$(id).disabled=busy;
   for(const item of ['daily','intro']){
    const tab=$(item+'Tab');
    tab.disabled=busy||playing;
@@ -334,7 +334,8 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   $('modeSwitch').setAttribute('aria-pressed',String(!ai));
   $('talkOpen').classList.toggle('hasSession',!!client?.ready);
   text('meetLabel',client?.ready?'继续聊聊':'和诺亚聊聊');
-  text('connect','确认并发送');
+  $('connect').disabled=busy||sound.muted||!japanese.supported;
+  text('connect',!japanese.supported?'暂不支持配音':sound.muted?'静音中':'同意配音并发送');
   text('withdraw',waiting==='exit'?'撤回中…':'结束并撤回');
   show('withdraw',lane==='intro'&&client.ready&&!playing&&!gate);
   show('clearDaily',lane==='daily'&&!playing&&!gate&&(client.ready||!!turns.length||!!draft.value));
@@ -342,7 +343,8 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   show('sceneFoot',!playing);
   const hint=lane==='daily'?client.ready?'日常聊天 · 仅清空本页':'日常聊天 · 首次发送前需确认':
    lane==='intro'?client.ready?'恋爱先聊聊 · 可撤回':'恋爱先聊聊 · 聊聊站长':'本地剧情 · 不联网';
-  text('statusNote',cards?'选中只填草稿。':outage?'':busy?waiting==='chat'?'在等诺亚回应…':'正在处理…':hint);
+  const format=client?.ready?(client.auto&&!sound.muted?'日语配音 · 中文字幕':'仅文字'):'日语配音 · 中文字幕';
+  text('statusNote',cards?'选中只填草稿。':outage?'':busy?waiting==='chat'?'在等诺亚回应…':'正在处理…':ai?format:hint);
   $('voice').setAttribute('aria-pressed',String(!sound.muted));
   $('voice').title=sound.muted?'开启原声':'静音';
   $('voice').setAttribute('aria-label',$('voice').title);
@@ -588,6 +590,8 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   if(!msg||msg!==$('draftPreview').textContent||enc.encode(msg).length>1200){
    resetGate();viewMode();tell('草稿有变，请重新确认。');return;
   }
+  // Only the named consent button grants automatic speech for this seat.
+  client.auto=e.submitter===$('connect')&&!sound.muted&&japanese.supported;
   resetGate();
   await submitAI(msg,true);
  }
@@ -605,6 +609,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  async function submitAI(msg,consent){
   if(isFile||waiting||!active||!ai||client.remaining()||cut)return;
   const turn=generation;
+  if(client.auto&&!sound.muted)japanese.prime();
   waiting='chat';tell('');stopVoice();japanese.forget();speech=null;outage=false;viewMode();
   drawText('诺亚','我在听。让我想一想……','等候');lastDraw=-10;
   try{
@@ -623,6 +628,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   }finally{
    if(turn===generation){waiting='';expireIfNeeded();viewMode()}
   }
+  if(turn===generation&&!outage&&client?.ready&&speech?.kind==='AI 回复')japanese.answer();
  }
  async function withdraw(){
   if(waiting||lane!=='intro'||!client.ready||cut)return;

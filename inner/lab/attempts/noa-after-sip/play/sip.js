@@ -1,26 +1,29 @@
 /* Only the Japanese sentence from the current reply can leave the chat service.
    Decode in RAM, sync the existing rig to the playback clock, and drop it on exit. */
 'use strict';
-function WinterVoice({$,show,text,press,tell,draft,view,quiet,here,stopReading}){
+function WinterVoice({$,show,text,press,tell,view,quiet,here,stopReading,changed}){
  const prompt=$('sipPrompt'),button=$('sipRead');
  const samples={
   daily:{line:'先生、おかえりなさい。',sub:'老师，欢迎回来。',path:'./art/welcome-ja.wav',cues:'xnnnnneeeeennnnnneeeeeeeeeeeeeeeexxxxxxxxxxxxxxxxxxxxxxxxxxxooooonnnaaaaeeeenniiinnaaannnnaaaaaiiiixxxxxxxxxxxxxxxx'},
   intro:{line:'もう少し、お話ししませんか？',sub:'再聊一会儿，好吗？',path:'./art/stay-ja.wav',cues:'xxxmmoooooooooonnnnuxxnoooonnnnnniiiiiiooooonnnnnaaaaaaannnaaannnnniiiiinnnnnniiiimmaaanxnneeeeeennnnnnxxxxxxxxxxxxxxxx'}
  };
- const prefix='请只用日语回答，第一句尽量在二十字以内。';
  let ctx,task,confirming,repeat,expiry;
  const Ctx=window.AudioContext||window.webkitAudioContext;
  function choice(){
   const v=view();
   if(!v.ok||!v.speech)return;
   if(v.speech.kind==='开场')return samples[v.lane];
-  if(v.speech.kind==='AI 回复'&&v.voice&&v.speech.msg.includes(v.voice.line))return v.voice;
+  if(v.speech.kind==='AI 回复'&&v.voice&&v.speech.msg===v.voice.sub)return v.voice;
  }
  function refresh(){
   const v=view(),line=choice(),cached=line&&repeat?.line===line;
   const available=!!(Ctx&&line&&(line.path||line.valid||cached||task));
   show('sipRead',available);
-  show('sipAsk',!!(v.ok&&!task&&!v.outage&&(!line||line.path||!available)));
+  const auto=!!v.client?.auto;
+  show('sipAsk',!!(Ctx&&v.ok&&!v.outage&&v.client?.ready&&!task));
+  $('sipAsk').setAttribute('aria-pressed',String(auto));
+  $('sipAsk').title=auto?'关闭本次聊天的自动配音':'为本次聊天开启自动配音';
+  text('sipAsk',auto?'自动配音':'开启配音');
   if(!available)return;
   const label=task?(task.node?'停止播放':'取消配音'):cached?'再听一次':line.path?'听日语问候':'听诺亚说';
   text('sipLabel',label);button.title=label;
@@ -56,7 +59,7 @@ function WinterVoice({$,show,text,press,tell,draft,view,quiet,here,stopReading})
   return ctx.resume();
  }
  async function play(line){
-  if(!line||choice()!==line||!here()||task)return;
+  if(!line||choice()!==line||!here()||task||quiet())return;
   if(quiet()){tell('先点右上角的小喇叭开启声音。',4000);return}
   const t=task={line,speech:view().speech,ctl:new AbortController()};
   const cached=repeat?.line===line?repeat.buffer:null;
@@ -101,7 +104,7 @@ function WinterVoice({$,show,text,press,tell,draft,view,quiet,here,stopReading})
    t.node.connect(ctx.destination);
    t.node.onended=()=>{if(task===t)stop()};
    t.restore=$('dialogue').textContent;
-   text('dialogue',line.sub||line.line);text('sourceMark',line.path?'日语问候':'日语配音');
+   text('dialogue',line.sub);text('sourceMark',line.path?'日语问候':'日语配音');
    $('meet').dataset.japanese='playing';
    $('meet').dataset.lipSync=t.cues?'phones':'volume';
    t.start=ctx.currentTime;
@@ -152,21 +155,49 @@ function WinterVoice({$,show,text,press,tell,draft,view,quiet,here,stopReading})
   if(quiet()){tell('先点右上角的小喇叭开启声音。',4000);return}
   if(line.path||repeat?.line===line){void play(line);return}
   if(!line.valid){refresh();tell('这句的配音时间已过。',3500);return}
-  stopReading();confirming=line;
-  text('sipLine',line.line);prompt.showModal();
+  if(view().client?.auto){void play(line);return}
+  confirmVoice(line,false);
  });
+ function confirmVoice(line,session){
+  const {client}=view();if(!client)return;
+  stopReading();confirming={line,session,client};
+  text('sipTitle',session?'开启这次聊天的日语配音？':'听诺亚说这一句');
+  show('sipLine',!!line);text('sipLine',line?.line||'');
+  text('sipInfo',session?'仅将诺亚的日语台词发到站长电脑临时合成。当前可读台词和后续回答会自动播放，仍显示中文字幕。随时可关闭。':'只将上面这句日语发到站长电脑临时合成。确认其中没有隐私后再播放。');
+  text('sipAccept',session?'同意并开启':'同意并播放');
+  prompt.showModal();
+ }
  press('sipAccept',()=>{
-  const line=confirming;confirming=null;prompt.close();text('sipLine','');
-  if(line&&line===choice())void play(line);
+  const c=confirming;confirming=null;prompt.close();text('sipLine','');
+  if(!c||view().client!==c.client||!c.client.ready)return;
+  if(c.session){c.client.auto=true;changed();prime()}
+  if(c.line&&c.line===choice()&&c.line.valid)void play(c.line);
+  else if(c.session)tell('接下来的回复将自动配音。',3500);
  });
  press('sipDismiss',()=>prompt.close());
  prompt.addEventListener('close',()=>{if(prompt.open)return;confirming=null;text('sipLine','')});
  prompt.addEventListener('keydown',e=>e.stopPropagation());
  press('sipAsk',()=>{
-  const v=view();if(!v.ok)return;
-  if(!draft.value.startsWith(prefix))draft.value=prefix+draft.value;
-  draft.dispatchEvent(new Event('input'));draft.focus({preventScroll:true});draft.setSelectionRange(draft.value.length,draft.value.length);
-  tell('已写进草稿。加上想问的话，确认后再发送。',3800);
+  const {client,ok}=view();if(!ok||!client?.ready||task)return;
+  if(client.auto){
+   client.auto=false;changed();tell('自动配音已关。仍可单独试听。',3800);return;
+  }
+  if(quiet()){tell('请先点右上角的小喇叭开启声音。',4000);return}
+  const line=choice();confirmVoice(line?.valid?line:null,true);
  });
- return {refresh,stop,forget,lips,get held(){return !!task||prompt.open},get playing(){return !!task?.node}};
+ function prime(){
+  // Unlock Web Audio on the explicit send gesture, before the chat request.
+  if(!Ctx||quiet()||!here())return;
+  try{void openingContext().catch(()=>{})}catch{}
+ }
+ function answer(){
+  const v=view();
+  if(!v.ok||!v.client?.auto||!here()||task||v.speech?.kind!=='AI 回复')return;
+  const line=choice();
+  if(!line?.valid){tell('这次没有可播放的日语台词，已保留文字。',7500);return}
+  if(quiet()){tell('已静音。打开小喇叭后可点「听诺亚说」。',5000);return}
+  if(!ctx||ctx.state!=='running'){tell('浏览器暂停了声音，请点「听诺亚说」。',6000);return}
+  void play(line);
+ }
+ return {refresh,stop,forget,lips,prime,answer,supported:!!Ctx,get held(){return !!task||prompt.open},get playing(){return !!task?.node}};
 }

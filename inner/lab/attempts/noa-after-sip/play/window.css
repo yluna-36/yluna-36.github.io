@@ -381,3 +381,18 @@ body.atTable{position:fixed;inset:var(--topInset,0px) 0 auto;overflow:hidden;ove
  .nameLine #sipRead svg,.nameLine #sipRead:not([hidden])~#nextLine svg{display:none}
  .nameLine i{margin-left:0}
 }
+
+/* Keep the voice disclosure next to the action that enables it. */
+#permission #gateNote{padding-bottom:2px}
+#permission #dubNote{color:#cee6ff;margin-bottom:3px}
+.sendOptions{display:grid;gap:9px;grid-template-columns:minmax(0,1.58fr) minmax(0,1fr)}
+#permission #textSend{background:#252438;color:#f6e2da;border:1px solid #eadffe42;min-height:38px;font-size:14px;border-radius:15px}
+#permission #textSend:hover{background:#383450}
+#permission #connect:disabled{opacity:.55;cursor:default}
+.nameLine #sipAsk[aria-pressed=true]{color:#c2e6ff;background:#32527366;border-color:#acaed944;padding-inline:8px}
+.nameLine #sipAsk[aria-pressed=true]::before{content:'';width:5px;height:5px;border-radius:50%;background:#9ee4fe;display:inline-block}
+@media(max-width:415px){
+ .nameLine:has(#sipAsk:not([hidden])) .gem,.nameLine:has(#sipAsk:not([hidden])) #sourceMark{display:none}
+ .nameLine #sipAsk[aria-pressed=true]{padding-inline:5px;gap:4px}
+ #permission #connect,#permission #textSend{font-size:13px;padding-inline:5px}
+}

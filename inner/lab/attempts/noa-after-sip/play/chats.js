@@ -50,7 +50,8 @@ function WinterChats(){
  // Tickets stay in this tab and expire with their original credential.
  function listen(info,bearer,answer){
   if(!info||typeof info.ticket!=='string'||!/^[\w-]{32}$/.test(info.ticket)||
-    typeof info.line!=='string'||!info.line||info.line.length>40||!answer.includes(info.line)||
+    typeof info.line!=='string'||!info.line||info.line.length>40||typeof info.sub!=='string'||info.sub!==answer||
+    !/[一-龯]/u.test(info.sub)||/[ぁ-ヺ]/u.test(info.sub)||
     !/[ぁ-ゖァ-ヺ]/u.test(info.line)||!Number.isFinite(info.ttl))return null;
   const {ticket,line}=info,until=Date.now()+Math.min(info.ttl,180000);
   let started=false,ended=false;
@@ -92,13 +93,13 @@ function WinterChats(){
    }
    throw Error('timeout');
   }
-  return {line,request,cancel,get valid(){return !ended&&Date.now()<until}};
+  return {line,sub:info.sub,request,cancel,get valid(){return !ended&&Date.now()<until}};
  }
  function channel(mode){
   const daily=mode==='daily';
-  let visitor='',opened=0,busy=false,until=0,pending=null,history=[],epoch=0,agreed=false,voice=null;
+  let visitor='',opened=0,busy=false,until=0,pending=null,history=[],epoch=0,agreed=false,voice=null,auto=false;
   function clear(){
-   voice?.cancel();voice=null;epoch++;agreed=false;visitor='';opened=0;pending=null;history=[];
+   voice?.cancel();voice=null;auto=false;epoch++;agreed=false;visitor='';opened=0;pending=null;history=[];
    // Local clearing doesn't waive the site's cooldown.
   }
   const remaining=()=>Math.max(0,Math.ceil((until-Date.now())/1000));
@@ -136,7 +137,7 @@ function WinterChats(){
     if(id!==epoch)throw Error('cancelled');
     agreed=true;
     if(!pending||pending.message!==message){
-     pending={message,requestId:requestID(),history:context(),v15:true};
+     pending={message,requestId:requestID(),history:context(),v15:'ja-zh'};
      if(daily)pending.page=location.pathname.slice(0,240);
     }
     voice?.cancel();voice=null;
@@ -170,7 +171,7 @@ function WinterChats(){
     clear();
    }finally{busy=false}
   }
-  return {submit,end,clear,expired,remaining,get ready(){return agreed},get voice(){return voice},
+  return {submit,end,clear,expired,remaining,get auto(){return auto},set auto(v){auto=v===true},get ready(){return agreed},get voice(){return voice},
    get last(){return history.at(-2)?.content||''},get attempted(){return pending?.message||''},
    get expiresIn(){return visitor?Math.max(0,opened+1800000-Date.now()):0}};
  }
