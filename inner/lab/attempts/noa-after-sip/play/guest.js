@@ -143,10 +143,14 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
    show('readOption',!!synthVoice);
   }catch{}
  }
- function stopVoice(){
+ const japanese=WinterVoice({$,show,text,press,tell,draft,here:isHere,quiet:()=>sound.muted,stopReading,
+  view:()=>({ok:active&&ai&&!waiting&&!cut&&!outage&&work==='talk'&&!isFile,lane,speech,voice:client?.voice,outage})});
+ function stopVoice(){stopReading();japanese.stop()}
+ function stopReading(){
   if(utter){utter.onend=utter.onerror=utter.onboundary=null;utter=null;try{speechSynthesis.cancel()}catch{}}
  }
  function localVoice(s){
+  if(s.kind==='AI 回复'&&/[ぁ-ゖァ-ヶ]/u.test(s.str))return;
   if(!active||!synthVoice||!synthVoice.localService||!$('readAloud').checked||s.kind==='你'||s.pose==='hush'||s.pause||sound.muted||!isHere())return;
   try{
    const vocal=new SpeechSynthesisUtterance(s.str);
@@ -211,7 +215,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
    $('nextLine').setAttribute('aria-label',i===s.pages.length-1?'从头重看':'下一句')}
   stage.dataset.page=String(i+1);stage.dataset.count=String(s.pages.length);
   if(!reduce.matches)$('dialogue').animate?.([{opacity:.48,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:190});
-  localVoice(s);
+  localVoice(s);japanese.refresh();
  }
  function reply(msg,pose='warm',kind='本地剧情',log=true){
   stopVoice();
@@ -281,6 +285,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
     lips=[(close&&f<.3?0:amount)*g,a.group===2?.62:.1,a.group===3?.52:.08,a.group===2?.39:0,close?.3:0];
    }
   }
+  lips=japanese.lips()||lips;
   if(still)return {x:0,y:0,dx:0,dy:0,tilt:0,blink:0,grin:smile*.4,blush:0,lips:zero};
   return {x:-2.35*lookDown+g*glance*(q?1.23:-1.06)+.25*slow+gaze,
    y:3.23*lookDown+(soft?.82:0)*g+.71*nod-.43*g,
@@ -349,6 +354,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   show('restartDate',!ai);
   $('restartDate').disabled=ai||!!cut||busy;
   if(playing)text('clipPause',cut.paused?'继续':'暂停');
+  japanese.refresh();
   if(active)resize();
  }
  function startClip(type){
@@ -418,14 +424,14 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   }else{
    const linger=utter&&speech&&clock-speech.start<speech.duration*2+4;
    if(speaking&&speech&&clock-speech.start>=speech.duration&&!linger)speech.done=true;
-   if(speech?.done&&speech.i+1<speech.pages.length&&clock-speech.start>speech.duration+.88)page(speech,speech.i+1);
+   if(!japanese.held&&speech?.done&&speech.i+1<speech.pages.length&&clock-speech.start>speech.duration+.88)page(speech,speech.i+1);
    const typing=document.activeElement===draft&&!waiting;
    const expression=acting(typing);
    s=draw(39.55,{route:trail.form==='D'?1:0,flavor:trail.flavor,quiet:true,
     air,live:reduce.matches?0:air,answer:0,performance:expression,
     tap:reduce.matches?0:SnowNotes.pulse(clock-tap,.065)});
    position('respond',s.target,.8);position('cheers',s.g.attach(0,-83),.902);
-   stage.dataset.phase=waiting==='chat'?'thinking':typing?'listening':speech&&!speech.done&&mood!=='hush'?'speaking':'idle';
+   stage.dataset.phase=japanese.playing?'speaking':waiting==='chat'?'thinking':typing?'listening':speech&&!speech.done&&mood!=='hush'?'speaking':'idle';
    stage.dataset.clip='';stage.dataset.route=trail.form==='D'?'1':trail.form==='Q'?'0':'pending';
   }
   stage.dataset.form=s.form;stage.dataset.viseme=Number(s.lips[0]).toFixed(3);
@@ -460,7 +466,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  function openDeck(owner=false){
   if(waiting||cut)return;
   if(owner)side=0;
-  work='cards';fillDeck();viewMode();
+  stopVoice();work='cards';fillDeck();viewMode();
   if(!outage)tell('');
  }
  function fillDeck(){
@@ -513,13 +519,13 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   expireIfNeeded();
   const gate=work==='allow';resetGate();
   if(lane===next){viewMode();if(gate)draft.focus();return}
-  stopVoice();draft.blur();remember();
+  stopVoice();japanese.forget();draft.blur();remember();
   lane=next;ai=next!=='local';client=services[next];if(ai)prior=next;
   restore();lastDraw=-10;
   $('transcript').replaceChildren();
  }
  function erase(){
-  stopVoice();resetGate();
+  stopVoice();japanese.forget();resetGate();
   if(cut){cut=null;sound.stop()}
   seats.delete(lane);$('transcript').replaceChildren();restore();
  }
@@ -599,7 +605,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  async function submitAI(msg,consent){
   if(isFile||waiting||!active||!ai||client.remaining()||cut)return;
   const turn=generation;
-  waiting='chat';tell('');stopVoice();speech=null;outage=false;viewMode();
+  waiting='chat';tell('');stopVoice();japanese.forget();speech=null;outage=false;viewMode();
   drawText('诺亚','我在听。让我想一想……','等候');lastDraw=-10;
   try{
    const result=await client.submit(msg,consent);
@@ -695,7 +701,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   if(waiting||!active)return;
   if(embedded&&frameOwner){frameOwner.dispatchEvent(new CustomEvent('return-to-movie'));return}
   if(panel.open)closeDiary();
-  if(cut)finishClip();stopVoice();active=false;draft.blur();
+  if(cut)finishClip();stopVoice();japanese.forget();active=false;draft.blur();
   show('respond',false);show('cheers',false);show('dateNav',false);show('meet',false);
   window.visualViewport?.removeEventListener('resize',resize);
   window.visualViewport?.removeEventListener('scroll',resize);window.removeEventListener('resize',resize);
@@ -789,7 +795,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  });
  function watchVisibility(){
   if(!active)return;
-  if(hiddenByFilm||document.hidden)hold();else{expireIfNeeded();updateSend();resize();unhold()}
+  if(hiddenByFilm||document.hidden){hold();japanese.forget()}else{expireIfNeeded();updateSend();resize();unhold()}
  }
  if(frameOwner)frameOwner.addEventListener('movie-visibility',()=>{hiddenByFilm=frameOwner.hidden;watchVisibility()});
  document.addEventListener('visibilitychange',watchVisibility);

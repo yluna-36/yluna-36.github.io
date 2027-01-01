@@ -47,11 +47,57 @@ function WinterChats(){
   }
   return token;
  }
+ // Tickets stay in this tab and expire with their original credential.
+ function listen(info,bearer,answer){
+  if(!info||typeof info.ticket!=='string'||!/^[\w-]{32}$/.test(info.ticket)||
+    typeof info.line!=='string'||!info.line||info.line.length>40||!answer.includes(info.line)||
+    !/[ぁ-ゖ]/u.test(info.line)||!Number.isFinite(info.ttl))return null;
+  const {ticket,line}=info,until=Date.now()+Math.min(info.ttl,180000);
+  let started=false,ended=false;
+  function fetchClip(action,signal){
+   return fetch(host+'/v1/sip/'+action,{method:'POST',mode:'cors',cache:'no-store',credentials:'omit',
+    referrerPolicy:'no-referrer',redirect:'error',signal,
+    headers:{'Content-Type':'application/json',Authorization:'Bearer '+bearer},
+    body:JSON.stringify(action==='start'?{ticket,agreed:true}:{ticket})});
+  }
+  function cancel(){
+   if(ended)return;
+   ended=true;
+   if(started)fetchClip('cancel',AbortSignal.timeout?.(5000)).catch(()=>{});
+  }
+  async function request(signal,progress){
+   if(started||ended||Date.now()>=until)throw Error('expired');
+   const wait=ms=>new Promise((resolve,reject)=>{
+    const abort=()=>{clearTimeout(t);reject(Error('cancelled'))};
+    const t=setTimeout(()=>{signal.removeEventListener('abort',abort);resolve()},ms);
+    if(signal.aborted)abort();else signal.addEventListener('abort',abort,{once:true});
+   });
+   started=true;
+   for(let n=0;n<27&&!signal.aborted&&!ended;n++){
+    const r=await fetchClip(n?'read':'start',signal);
+    if(r.status===200&&r.headers.get('Content-Type')==='audio/wav'&&Number(r.headers.get('Content-Length'))<=1024044){
+     const b=await r.arrayBuffer();ended=true;
+     if(b.byteLength>1024044||b.byteLength<6444)throw Error('audio');
+     return b;
+    }
+    if(r.status!==202){
+     if(!n&&[429,503].includes(r.status))started=false;
+     if(r.status===410)ended=true;
+     throw Error(r.status===410?'expired':r.status===429?'busy':'offline');
+    }
+    const q=await r.json();
+    progress(q.state==='working'?'正在配音':'等候配音');
+    await wait(Math.max(4000,Math.min(6000,Number(q.pollMs)||4500)));
+   }
+   throw Error('timeout');
+  }
+  return {line,request,cancel,get valid(){return !ended&&Date.now()<until}};
+ }
  function channel(mode){
   const daily=mode==='daily';
-  let visitor='',opened=0,busy=false,until=0,pending=null,history=[],epoch=0,agreed=false;
+  let visitor='',opened=0,busy=false,until=0,pending=null,history=[],epoch=0,agreed=false,voice=null;
   function clear(){
-   epoch++;agreed=false;visitor='';opened=0;pending=null;history=[];
+   voice?.cancel();voice=null;epoch++;agreed=false;visitor='';opened=0;pending=null;history=[];
    // Local clearing doesn't waive the site's cooldown.
   }
   const remaining=()=>Math.max(0,Math.ceil((until-Date.now())/1000));
@@ -89,9 +135,10 @@ function WinterChats(){
     if(id!==epoch)throw Error('cancelled');
     agreed=true;
     if(!pending||pending.message!==message){
-     pending={message,requestId:requestID(),history:context()};
+     pending={message,requestId:requestID(),history:context(),v15:true};
      if(daily)pending.page=location.pathname.slice(0,240);
     }
+    voice?.cancel();voice=null;
     let r;
     try{r=await post(daily?'/v1/chat':intro+'chat',pending,daily?siteKey:visitor)}
     catch(err){
@@ -103,6 +150,7 @@ function WinterChats(){
     if(r.duplicate)throw Object.assign(Error('duplicate'),{duplicate:true,state:r.status});
     const answer=daily?r.result?.text:r.reply;
     if(typeof answer!=='string'||!answer.trim())throw Error('empty_reply');
+    voice=listen(r.v15,daily?siteKey:visitor,answer);
     history.push({role:'user',content:message},{role:'assistant',content:answer.trim()});
     history=history.slice(-4);pending=null;
     return answer.trim();
@@ -121,7 +169,7 @@ function WinterChats(){
     clear();
    }finally{busy=false}
   }
-  return {submit,end,clear,expired,remaining,get ready(){return agreed},
+  return {submit,end,clear,expired,remaining,get ready(){return agreed},get voice(){return voice},
    get last(){return history.at(-2)?.content||''},get attempted(){return pending?.message||''},
    get expiresIn(){return visitor?Math.max(0,opened+1800000-Date.now()):0}};
  }
