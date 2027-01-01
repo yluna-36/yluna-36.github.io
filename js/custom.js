@@ -51,7 +51,7 @@ const syncInnerPet = () => {
         }
         const script = document.createElement('script');
         script.id = 'yluna-inner-pet-script';
-        script.src = '/js/inner-pet.js?v=20261211-sites-entry';
+        script.src = '/js/inner-pet.js?v=noa-v15-22';
         script.async = true;
         script.onload = () => {
             innerPetLoading = false;
@@ -71,7 +71,7 @@ const syncInnerPet = () => {
     const style = existingStyle || document.createElement('link');
     style.id = 'yluna-inner-pet-style';
     style.rel = 'stylesheet';
-    style.href = '/css/inner-pet.css?v=20261123-credits';
+    style.href = '/css/inner-pet.css?v=noa-v15-22';
     style.onload = loadScript;
     style.onerror = () => {
         innerPetLoading = false;

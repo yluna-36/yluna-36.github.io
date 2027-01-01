@@ -192,3 +192,23 @@ body:not(.inner-site-active) .noa-chat { display: none !important; }
 .noa-chat-actions > button { min-width: 0; overflow-wrap: anywhere; }
 .noa-chat-send { flex: 0 1 110px; }
 .noa-chat-compact .noa-chat-log { min-height: 48px; }
+
+/* A single, on-demand window for both seats at Noa's winter table. */
+html:has(.noa-winter[open]) { overflow:hidden; }
+dialog.noa-winter {
+  box-sizing:border-box; position:fixed; inset:0; margin:auto; padding:0;
+  width:min(1120px,96vw); height:min(830px,94dvh); max-width:none; max-height:none;
+  color:#f8eddd; background:#101629; border:1px solid #aaa6c352; border-radius:22px;
+  box-shadow:0 24px 88px #090d24a3; overflow:hidden; overscroll-behavior:contain;
+}
+.noa-winter::backdrop { background:#0c1021bd; }
+.noa-winter iframe, .noa-winter-wait { position:absolute; inset:0; width:100%; height:100%; border:0; }
+.noa-winter iframe { display:block; visibility:hidden; }
+.noa-winter[data-loaded=true] iframe { visibility:visible; }
+.noa-winter [hidden], .noa-winter[data-loaded=true] .noa-winter-wait { display:none !important; }
+.noa-winter-wait { display:grid; align-content:center; justify-items:center; gap:16px; font-size:15px; }
+.noa-winter-wait a { color:#c9e7ff; text-decoration:underline; }
+.noa-winter > button { position:absolute; top:12px; left:12px; min-height:44px; padding:0 18px; border:1px solid #ffffff4d; border-radius:24px; background:#1b233c; color:#fff; font-size:14px; cursor:pointer; }
+@media (max-width:760px), (max-height:600px) {
+  dialog.noa-winter { width:100vw; height:100dvh; border:0; border-radius:0; }
+}

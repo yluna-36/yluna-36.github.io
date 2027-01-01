@@ -27,7 +27,98 @@
   let x = 0, y = 0, searchObserver, observedSearch;
   let greetingIndex = 0;
   const greetings = ['老师，今天也有值得留在书页上的小事吗？', '事情可以慢慢整理，休息也不要漏掉哦。', '这一页有让您停下来的地方吗？我也想听听。', '呵呵，刚才是不是又冒出了一个新点子？'];
-  const voiceBase = '/media/noa/greetings-v1/';
+  const voiceBase = '/media/noa/greetings-v15/';
+
+  // Reuse one instance of the winter player. It owns both sessions, the
+  // consent screens and all voice requests. The pet never sees any chat text.
+  const winterUrl = '/inner/lab/attempts/noa-after-sip/play/';
+  let room, player, requestedLane, watching, slowLoad;
+  function signalRoom() {
+    player.dispatchEvent(new CustomEvent('movie-visibility'));
+  }
+  function closeRoom() {
+    if (!room?.open) return;
+    clearTimeout(slowLoad);
+    watching?.disconnect();
+    requestedLane = null;
+    player.hidden = true;
+    signalRoom();
+    room.close();
+    if (inner() && !root.hidden && !obstructed()) menuButton.focus({ preventScroll: true });
+    schedule();
+  }
+  function prepareRoom() {
+    if (!room.open || !player.contentDocument) return;
+    const doc = player.contentDocument;
+    const meet = doc.getElementById('meet');
+    if (!meet || doc.documentElement.dataset.ready !== 'true') return;
+    clearTimeout(slowLoad);
+    room.dataset.loaded = 'true';
+    const label = doc.getElementById('returnLabel');
+    if (label) label.textContent = '收起';
+    doc.getElementById('dailyTab').textContent = '随便聊聊';
+    room.querySelector('button').hidden = true;
+    if (!requestedLane || meet.dataset.waiting !== 'idle') return;
+    // If a toast or a drawer was left open, return to the requested seat.
+    if (meet.dataset.lane !== requestedLane) {
+      doc.querySelectorAll('dialog[open]').forEach(d => d.close());
+      const skip = doc.getElementById('clipSkip');
+      if (skip && !doc.getElementById('watchBar').hidden) skip.click();
+      doc.getElementById(requestedLane + 'Tab').click();
+    }
+    if (meet.dataset.lane === requestedLane) {
+      requestedLane = null;
+      watching?.disconnect();
+      player.focus({ preventScroll: true });
+    }
+  }
+  function watchRoom() {
+    watching?.disconnect();
+    const doc = player.contentDocument;
+    if (!room.open || !doc?.documentElement) return;
+    watching = new MutationObserver(prepareRoom);
+    watching.observe(doc.documentElement, { subtree:true, attributes:true, attributeFilter:['data-ready','data-waiting','data-lane'] });
+    signalRoom();
+    prepareRoom();
+  }
+  function openRoom(mode) {
+    clearBubble();
+    stop();
+    requestedLane = mode === 'intro' ? 'intro' : 'daily';
+    if (!room) {
+      room = document.createElement('dialog');
+      room.className = 'noa-winter';
+      room.setAttribute('aria-label','和诺亚聊聊 · 雪夜的汽水');
+      room.innerHTML = `<div class="noa-winter-wait">
+        <span role="status">正在打开雪夜的汽水…</span>
+        <a hidden>单独打开</a>
+      </div><button type="button" aria-label="收起聊天">收起</button>`;
+      room.querySelector('button').onclick = closeRoom;
+      room.addEventListener('cancel', event => { event.preventDefault(); closeRoom(); });
+      room.addEventListener('click', event => { if (event.target === room) closeRoom(); });
+      document.body.append(room);
+    }
+    const href = winterUrl + '?film&pet&v=sip19' + (requestedLane === 'intro' ? '&intro' : '');
+    room.querySelector('a').href = href;
+    room.showModal();
+    if (!player || room.dataset.loaded !== 'true') {
+      player?.remove();
+      room.querySelector('a').hidden = true;
+      room.querySelector('button').hidden = false;
+      player = document.createElement('iframe');
+      player.title = '雪夜的汽水 · 诺亚的互动聊天';
+      player.allow = 'autoplay; fullscreen';
+      player.referrerPolicy = 'no-referrer';
+      player.addEventListener('return-to-movie',closeRoom);
+      player.addEventListener('load',watchRoom);
+      player.src = href;
+      room.append(player);
+      slowLoad = setTimeout(() => { room.querySelector('a').hidden = false; },12000);
+    } else {
+      player.hidden = false;
+      watchRoom();
+    }
+  }
 
   function persist() {
     try {
@@ -49,7 +140,7 @@
     root.dataset.frame = String(frame);
   }
   function canAnimate() {
-    return ready && inner() && visibility === 'open' && !paused && !motion.matches &&
+    return ready && !room?.open && inner() && visibility === 'open' && !paused && !motion.matches &&
       !document.hidden && !obstructed() && !menuOpen;
   }
   function schedule() {
@@ -249,13 +340,13 @@
       </div>
       <button class="noa-pet-launcher" type="button" aria-label="展开诺亚小宠物" hidden>诺亚 <span aria-hidden="true">↗</span></button>
       <div id="noa-pet-menu" class="noa-pet-menu" role="group" aria-label="诺亚的互动菜单" hidden>
-        <p class="noa-pet-menu-title">诺亚在这里</p><p class="noa-pet-menu-hint">点我听台词，拖动可换位置。<br>固定语音 · 非官方 AI 合成</p>
+        <p class="noa-pet-menu-title">诺亚在这里</p><p class="noa-pet-menu-hint">点我听台词，拖动可换位置。<br>日语配音 · 中文字幕 · AI 合成</p>
         <details class="noa-pet-credits">
           <summary>关于诺亚</summary>
           <p>生盐诺亚来自《蔚蓝档案》。桌宠动画由 B 站用户「畅饮生理盐水」制作，我从 Codex Pets 取用。</p>
-          <p>语音使用 B 站分享的第三代诺亚角色模型，由 GPT-SoVITS 合成。</p>
+          <p>日语台词由 GPT-SoVITS v2 合成，非官方配音。点击问候为固定音频，聊天可选择实时配音。</p>
         </details>
-        <button type="button" data-noa-action="chat">和诺亚聊聊 ✦</button>
+        <button type="button" data-noa-action="chat">随便聊聊 ✦</button>
         <button type="button" data-noa-action="intro" style="color:#ffd6e4;background:#48395a;border-radius:10px">恋爱先聊聊 ♡</button>
         <button type="button" data-noa-action="wave">打个招呼</button>
         <button type="button" data-noa-action="jump">跳一下</button>
@@ -315,20 +406,7 @@
       const action = event.target.closest('[data-noa-action]')?.dataset.noaAction;
       if (!action) return;
       closeMenu(false);
-      if (action === 'chat' || action === 'intro') {
-        if (window.__noaChat) window.__noaChat.open(menuButton, action);
-        else {
-          let script = document.getElementById('noa-chat-script');
-          if (!script) {
-            script = document.createElement('script'); script.id = 'noa-chat-script';
-            script.src = '/js/noa-chat.js?v=20261214-twilight';
-            script.onload = () => window.__noaChat?.open(menuButton, action);
-            script.onerror = () => { script.remove(); say('聊天窗口暂时没打开，请稍后再试。'); };
-            document.body.appendChild(script);
-          }
-        }
-        return;
-      }
+      if (action === 'chat' || action === 'intro') { openRoom(action); return; }
       if (action === 'wave') activate();
       if (action === 'jump') { play('jump'); say('稍微活动一下，再继续吧。', 'jump'); }
       if (action === 'read') {
@@ -365,6 +443,7 @@
     footerRecall(); observeSearch(); updateLabels();
     const active = inner() && visibility !== 'closed' && !obstructed();
     root.hidden = !active;
+    if (!active) closeRoom();
     root.dataset.visibility = visibility;
     root.querySelector('.noa-pet-body').hidden = visibility !== 'open';
     launcher.hidden = visibility !== 'minimized';
@@ -381,7 +460,8 @@
   window.addEventListener('pjax:complete', sync);
   window.addEventListener('pageshow', sync);
   document.addEventListener('visibilitychange', sync);
-  window.addEventListener('pagehide', clearBubble);
+  window.addEventListener('pagehide', () => { clearBubble(); closeRoom(); });
+  document.addEventListener('pjax:send',closeRoom);
   document.addEventListener('play', event => {
     if (event.target instanceof HTMLMediaElement && event.target.closest('.noa-chat')) clearBubble();
   }, true);
