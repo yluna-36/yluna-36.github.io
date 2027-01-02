@@ -241,7 +241,7 @@ function WinterChats(){
     const bearer=daily?siteKey:visitor,stream=sequence(bearer);
     let r;
     try{
-     const speakNow=daily&&auto&&canSpeak?.()===true;
+     const speakNow=auto&&canSpeak?.()===true;
      const body=speakNow?{...pending,agreedV15:true}:pending;
      r=await post(daily?'/v1/chat':intro+'chat',body,bearer,event=>{
       if(id!==epoch)throw Error('cancelled');
@@ -284,11 +284,11 @@ function WinterChats(){
    }finally{busy=false}
   }
   function prepare(){
-   if(daily&&!agreed&&!busy)siteToken().catch(()=>{});
+   if(!agreed&&!busy)siteToken().catch(()=>{});
   }
   let nextWarm=0;
   function warm(){
-   if(!daily||busy||Date.now()<nextWarm)return;
+   if(busy||Date.now()<nextWarm)return;
    nextWarm=Date.now()+30000;
    // The request is always empty and anonymous. No session or consent is issued.
    post('/v1/prepare',{}).catch(()=>{});

@@ -681,10 +681,10 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   }
   return '暂时没收到回复。';
  }
- function prepareDaily(){
-  if(lane==='daily'&&work==='allow'&&isHere()&&!isFile&&$('adult').checked&&$('agree').checked)client.prepare?.();
+ function prepareChat(){
+  if(ai&&work==='allow'&&isHere()&&!isFile&&$('adult').checked&&$('agree').checked)client.prepare?.();
  }
- for(const box of ['adult','agree'])$(box).addEventListener('change',prepareDaily);
+ for(const box of ['adult','agree'])$(box).addEventListener('change',prepareChat);
  function requestConsent(msg){
   work='allow';stopVoice();$('permission').reset();tell('');
   text('draftPreview',msg);
@@ -921,7 +921,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  });
  draft.addEventListener('focus',()=>{
   resize();
-  if(lane==='daily'&&work==='talk'&&isHere()&&!isFile&&!sound.muted&&japanese.supported&&(!client.ready||client.auto))client.warm?.();
+  if(ai&&work==='talk'&&isHere()&&!isFile&&!sound.muted&&japanese.supported&&(!client.ready||client.auto))client.warm?.();
  });
  draft.addEventListener('blur',()=>requestAnimationFrame(()=>{if(active)resize()}));
  document.addEventListener('keydown',e=>{
