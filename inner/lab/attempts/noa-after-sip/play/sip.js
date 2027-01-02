@@ -20,7 +20,7 @@ function WinterVoice({$,show,text,press,tell,view,quiet,here,stopReading,changed
   const available=!!(Ctx&&line&&(line.path||line.valid||cached||task));
   show('sipRead',available);
   const auto=!!v.client?.auto;
-  show('sipAsk',!!(Ctx&&v.ok&&!v.outage&&v.client?.ready&&!task));
+  show('sipAsk',!!(Ctx&&!v.streaming&&v.ok&&!v.outage&&v.client?.ready&&!task));
   $('sipAsk').setAttribute('aria-pressed',String(auto));
   $('sipAsk').title=auto?'关闭本次聊天的自动配音':'为本次聊天开启自动配音';
   text('sipAsk',auto?'自动配音':'开启配音');
@@ -64,15 +64,19 @@ function WinterVoice({$,show,text,press,tell,view,quiet,here,stopReading,changed
  async function playlist(t,line){
   const remembered=repeat?.line===line?repeat.clips:null;
   const clips=remembered||[];
-  const total=line.parts.length;
+  const more=i=>i<line.parts.length||!!line.open;
+  const count=()=>line.open?'…':line.parts.length;
   const live=()=>task===t&&!t.ctl.signal.aborted&&here()&&!quiet()&&choice()===line&&view().speech===t.speech;
   const check=()=>{if(!live())throw Error('stopped')};
   const get=async i=>{
    if(clips[i])return clips[i];
-   const part=line.parts[i];
+   const part=line.at?await line.at(i,t.ctl.signal):line.parts[i];
+   check();
+   if(!part)return null;
+   if(part.silent)return clips[i]={silent:true};
    if(!part.valid)throw Error('expired');
    t.requested=true;t.pending=part;
-   const status=label=>{if(live()&&!t.node)tell(label+' · '+(i+1)+' / '+total)};
+   const status=label=>{if(live()&&!t.node)tell(label+' · '+(i+1)+' / '+count())};
    status('正在配音');
    let data;
    try{data=await part.request(t.ctl.signal,status)}
@@ -88,10 +92,20 @@ function WinterVoice({$,show,text,press,tell,view,quiet,here,stopReading,changed
   t.timer=setTimeout(()=>{if(task===t){stop();tell('配音超时，文字还在。',4800)}},260000);
   await openingContext();check();
   let next=prepare(0);
-  for(let i=0;i<total;i++){
-   if(i&&!clips[i])tell('正在配音 · '+(i+1)+' / '+total);
+  for(let i=0;next;i++){
+   if(i&&!clips[i]&&line.parts[i])tell('正在配音 · '+(i+1)+' / '+count());
    const r=await next;check();
    if(r.error)throw r.error;
+   if(!r.value)break;
+   if(r.value.silent){
+    const delay=Math.max(1800,Math.min(5200,650+line.parts[i].sub.length*150));
+    showBeat(t.speech,i,delay/1000);
+    text('sourceMark','本句仅字幕');tell('本句仅字幕',delay);
+    $('meet').dataset.japanese='caption';$('meet').removeAttribute('data-lip-sync');
+    next=more(i+1)?prepare(i+1):null;
+    await new Promise(resolve=>{t.release=resolve;t.gap=setTimeout(resolve,delay)});
+    t.release=null;check();continue;
+   }
    if(ctx.state!=='running')throw Error('tap');
    const {buffer,cues}=r.value;
    const node=ctx.createBufferSource();node.buffer=buffer;node.connect(ctx.destination);
@@ -103,16 +117,17 @@ function WinterVoice({$,show,text,press,tell,view,quiet,here,stopReading,changed
    $('meet').dataset.lipSync=cues?'phones':'volume';
    const finished=new Promise(resolve=>{node.onended=resolve;t.release=resolve});
    node.start(t.start);tell('');refresh();
-   if(i+1<total)next=prepare(i+1);
+   next=more(i+1)?prepare(i+1):null;
    await finished;check();
    node.onended=null;node.disconnect();t.node=null;t.release=null;
    $('meet').dataset.japanese='pause';$('meet').removeAttribute('data-lip-sync');
-   if(i+1<total){
+   if(next&&more(i+1)){
     await new Promise(resolve=>{t.release=resolve;t.gap=setTimeout(resolve,part.mood==='soft'||part.mood==='think'?270:160)});
     t.release=null;check();
    }
   }
   t.speech.done=true;
+  if(!clips.some(c=>c.buffer)){stop();return}
   forget();repeat={line,clips};expiry=setTimeout(()=>{forget();refresh()},60000);
   stop();
  }

@@ -144,7 +144,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   }catch{}
  }
  const japanese=WinterVoice({$,show,text,press,tell,showBeat,changed:viewMode,here:isHere,quiet:()=>sound.muted,stopReading,
-  view:()=>({ok:active&&ai&&!waiting&&!cut&&!outage&&work==='talk'&&!isFile,lane,speech,client,voice:client?.voice,outage})});
+  view:()=>({streaming:waiting==='stream',ok:active&&ai&&(!waiting||waiting==='stream')&&!cut&&!outage&&work==='talk'&&!isFile,lane,speech,client,voice:client?.voice,outage})});
  function stopVoice(){stopReading();japanese.stop()}
  function stopReading(){
   if(utter){utter.onend=utter.onerror=utter.onboundary=null;utter=null;try{speechSynthesis.cancel()}catch{}}
@@ -211,8 +211,8 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   Object.assign(s,{str:b.sub,i,start:clock,duration,sync:null,done:true});
   drawText('诺亚',b.sub,'AI 回复');
   show('nextLine',true);show('replayLine',false);
-  $('nextLine').querySelector('span').textContent=(i+1)+' / '+s.beats.length;
-  $('nextLine').setAttribute('aria-label','第 '+(i+1)+' 句，共 '+s.beats.length+' 句');
+  $('nextLine').querySelector('span').textContent=(i+1)+' / '+(waiting==='stream'?'…':s.beats.length);
+  $('nextLine').setAttribute('aria-label','第 '+(i+1)+' 句');
   lastDraw=-10;
  }
  function formLabel(){
@@ -370,7 +370,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   const hint=lane==='daily'?client.ready?'日常聊天 · 仅清空本页':'日常聊天 · 首次发送前需确认':
    lane==='intro'?client.ready?'恋爱先聊聊 · 可撤回':'恋爱先聊聊 · 聊聊站长':'本地剧情 · 不联网';
   const format=client?.ready?(client.auto&&!sound.muted?'日语配音 · 中文字幕':'仅文字'):'日语配音 · 中文字幕';
-  text('statusNote',cards?'选中只填草稿。':outage?'':busy?waiting==='chat'?'在等诺亚回应…':'正在处理…':ai?format:hint);
+  text('statusNote',cards?'选中只填草稿。':outage?'':waiting==='stream'?format:busy?waiting==='chat'?'在等诺亚回应…':'正在处理…':ai?format:hint);
   $('voice').setAttribute('aria-pressed',String(!sound.muted));
   $('voice').title=sound.muted?'开启原声':'静音';
   $('voice').setAttribute('aria-label',$('voice').title);
@@ -640,23 +640,47 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   if(client.auto&&!sound.muted)japanese.prime();
   waiting='chat';tell('');stopVoice();japanese.forget();speech=null;outage=false;viewMode();
   drawText('诺亚','我在听。让我想一想……','等候');lastDraw=-10;
+  let preview;
+  function update(msg){
+   if(turn!==generation||!client?.phrases)return;
+   if(!preview){
+    waiting='stream';
+    reply(msg,client.phrases[0].mood,'AI 回复',false);
+    preview=speech;viewMode();
+    show('replayLine',false);
+    if(client.voice)japanese.answer();
+   }else{
+    preview.msg=msg;preview.pages=client.phrases.map(p=>p.sub);
+    stage.dataset.count=String(preview.pages.length);
+   }
+  }
   try{
-   const result=await client.submit(msg,consent);
+   const result=await client.submit(msg,consent,update);
    if(turn!==generation)return;
    draft.value='';
    add('你',msg,lane==='daily'?'日常聊天':'恋爱先聊聊');
-   reply(result,emphasis(result),'AI 回复');
+   if(preview){
+    update(result);
+    add('诺亚',result,'AI 回复');
+    lastTalk={msg:result,pose:preview.pose,kind:'AI 回复'};
+    const i=preview.i||0;
+    $('nextLine').querySelector('span').textContent=(i+1)+' / '+preview.pages.length;
+    $('nextLine').setAttribute('aria-label',i===preview.pages.length-1?'从头重看':'下一句');
+    if(!client.voice){stopVoice();if(client.auto)tell('这段配音不完整，仍可翻看全文。',4800)}
+   }else reply(result,emphasis(result),'AI 回复');
   }catch(err){
    if(turn!==generation)return;
+   if(preview){stopVoice();speech=null;lastTalk=null}
    if(err.status===401&&lane==='intro'&&client.ready){
     client.clear();erase();tell('访客会话已结束，请重新开启。');return;
    }
    outage=true;lastTalk=null;mood='soft';
+   if(preview){drawText('窗边','刚才的回复中断了。草稿还在，不会自动重发。','回复中断');return}
    drawText('窗边',problem(err)+'草稿还在，不会自动重发。','未收到回复');
   }finally{
    if(turn===generation){waiting='';expireIfNeeded();viewMode()}
   }
-  if(turn===generation&&!outage&&client?.ready&&speech?.kind==='AI 回复')japanese.answer();
+  if(!preview&&turn===generation&&!outage&&client?.ready&&speech?.kind==='AI 回复')japanese.answer();
  }
  async function withdraw(){
   if(waiting||lane!=='intro'||!client.ready||cut)return;
