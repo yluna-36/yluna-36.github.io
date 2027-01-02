@@ -88,7 +88,7 @@ function WinterChats(){
   return {rows,push,finish,line,get audio(){return !blocked?line:null}};
  }
  async function post(path,value,bearer,progress){
-  if(!['/v1/session','/v1/chat',intro+'start',intro+'chat',intro+'withdraw'].includes(path))throw Error('route');
+  if(!['/v1/prepare','/v1/session','/v1/chat',intro+'start',intro+'chat',intro+'withdraw'].includes(path))throw Error('route');
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),60000);
   const headers={'Content-Type':'application/json'};
   if(bearer)headers.Authorization='Bearer '+bearer;
@@ -109,7 +109,14 @@ function WinterChats(){
   if(value===token)token='';
   try{if(localStorage.getItem(key)===value)localStorage.removeItem(key)}catch{}
  }
- async function siteToken(){
+ let preparing=null;
+ // Only after both checkboxes. Never send a draft, path, voice flag or history
+ // to the session endpoint. Share the same promise even on a fast double tap.
+ function siteToken(){
+  if(!preparing)preparing=getToken().finally(()=>{preparing=null});
+  return preparing;
+ }
+ async function getToken(){
   try{token=localStorage.getItem(key)||token}catch{}
   if(!token){
    const info=await post('/v1/session',{});
@@ -135,7 +142,7 @@ function WinterChats(){
   function cancel(){
    if(ended)return;
    ended=true;
-   if(started)fetchClip('cancel',AbortSignal.timeout?.(5000)).catch(()=>{});
+   if(started||info.early===true)fetchClip('cancel',AbortSignal.timeout?.(5000)).catch(()=>{});
   }
   async function request(signal,progress){
    if(started||ended||Date.now()>=until)throw Error('expired');
@@ -217,7 +224,7 @@ function WinterChats(){
     throw err;
    }
   }
-  async function submit(message,consent,onPrefix){
+  async function submit(message,consent,onPrefix,canSpeak){
    if(busy||remaining()||expired()||!message.trim()||bytes(message)>1200||!(agreed||consent===true))throw Error('unsent');
    busy=true;const id=epoch;
    try{
@@ -234,7 +241,9 @@ function WinterChats(){
     const bearer=daily?siteKey:visitor,stream=sequence(bearer);
     let r;
     try{
-     r=await post(daily?'/v1/chat':intro+'chat',pending,bearer,event=>{
+     const speakNow=daily&&auto&&canSpeak?.()===true;
+     const body=speakNow?{...pending,agreedV15:true}:pending;
+     r=await post(daily?'/v1/chat':intro+'chat',body,bearer,event=>{
       if(id!==epoch)throw Error('cancelled');
       stream.push(event);phrases=stream.rows;voice=stream.audio;
       onPrefix?.(stream.line.sub);
@@ -274,7 +283,17 @@ function WinterChats(){
     clear();
    }finally{busy=false}
   }
-  return {submit,end,clear,expired,remaining,get auto(){return auto},set auto(v){auto=v===true},get ready(){return agreed},get voice(){return voice},get phrases(){return phrases},
+  function prepare(){
+   if(daily&&!agreed&&!busy)siteToken().catch(()=>{});
+  }
+  let nextWarm=0;
+  function warm(){
+   if(!daily||busy||Date.now()<nextWarm)return;
+   nextWarm=Date.now()+30000;
+   // The request is always empty and anonymous. No session or consent is issued.
+   post('/v1/prepare',{}).catch(()=>{});
+  }
+  return {warm,prepare,submit,end,clear,expired,remaining,get auto(){return auto},set auto(v){auto=v===true},get ready(){return agreed},get voice(){return voice},get phrases(){return phrases},
    get last(){return history.at(-2)?.content||''},get attempted(){return pending?.message||''},
    get expiresIn(){return visitor?Math.max(0,opened+1800000-Date.now()):0}};
  }

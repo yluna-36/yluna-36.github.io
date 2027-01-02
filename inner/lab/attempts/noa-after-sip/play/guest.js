@@ -681,6 +681,10 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   }
   return '暂时没收到回复。';
  }
+ function prepareDaily(){
+  if(lane==='daily'&&work==='allow'&&isHere()&&!isFile&&$('adult').checked&&$('agree').checked)client.prepare?.();
+ }
+ for(const box of ['adult','agree'])$(box).addEventListener('change',prepareDaily);
  function requestConsent(msg){
   work='allow';stopVoice();$('permission').reset();tell('');
   text('draftPreview',msg);
@@ -735,7 +739,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
    }
   }
   try{
-   const result=await client.submit(msg,consent,update);
+   const result=await client.submit(msg,consent,update,()=>turn===generation&&isHere()&&!sound.muted&&japanese.supported);
    if(turn!==generation)return;
    draft.value='';
    add('你',msg,lane==='daily'?'日常聊天':'恋爱先聊聊');
@@ -915,7 +919,10 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  draft.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!e.isComposing&&!e.repeat){e.preventDefault();$('compose').requestSubmit()}
  });
- draft.addEventListener('focus',resize);
+ draft.addEventListener('focus',()=>{
+  resize();
+  if(lane==='daily'&&work==='talk'&&isHere()&&!isFile&&!sound.muted&&japanese.supported&&(!client.ready||client.auto))client.warm?.();
+ });
  draft.addEventListener('blur',()=>requestAnimationFrame(()=>{if(active)resize()}));
  document.addEventListener('keydown',e=>{
   if(!active||e.isComposing||e.repeat||e.ctrlKey||e.altKey||e.metaKey||panel.open)return;
