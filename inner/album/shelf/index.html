@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://yluna-meet-20261124-default-rtdb.asia-southeast1.firebasedatabase.app/friendPhotoPreview.json; img-src blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>家里的二次元 · yluna 的里站</title>
+  <link rel="stylesheet" href="shelf.css">
+  <script src="shelf.js" defer></script>
+</head>
+<body>
+  <main>
+    <nav aria-label="当前位置"><a href="/inner/">里站</a><span>/</span><a href="/gallery/?mode=inner#anime">相册</a><span>/</span>二次元</nav>
+    <header>
+      <div class="intro">
+        <p class="years">2016 — 2027</p>
+        <h1>家里的二次元</h1>
+        <p>起初，两只玩偶就能摆满一张照片。<br>后来，连冰箱门也成了展示柜。</p>
+      </div>
+      <button id="cover" type="button" hidden aria-label="看封面大图"><img alt=""></button>
+    </header>
+    <section id="gate" hidden aria-label="本机解锁">
+      <label id="drop">选择或拖入本机密钥文件<input type="file" id="keyfile" accept=".key" autocomplete="off"></label>
+      <p id="feedback" role="status">文件只在当前页面读取，不会上传。</p>
+    </section>
+    <p id="loading" role="status">正在打开相册…</p>
+    <div id="controls" hidden>
+      <select id="year" aria-label="按年份筛选"><option value="">全部年份</option></select>
+      <select id="kind" aria-label="按主题筛选"><option value="">全部主题</option></select>
+      <button id="reset" type="button" hidden>清除筛选</button>
+      <span id="total" role="status"></span>
+      <button id="lock" type="button" hidden>锁定</button>
+    </div>
+    <div id="grid"></div>
+    <footer><a href="/gallery/?mode=inner#anime">← 回到二次元相册</a><button id="top" type="button">回到顶部 ↑</button></footer>
+  </main>
+  <dialog id="viewer" aria-labelledby="caption">
+    <div class="bar"><span id="counter"></span><button id="close" type="button" autofocus>关闭 ×</button></div>
+    <div id="stage"><img id="full" alt=""><span id="notice" role="status"></span></div>
+    <div class="bar">
+      <button id="prev" type="button" aria-label="上一张">←</button>
+      <div id="caption" aria-live="polite"></div>
+      <button id="next" type="button" aria-label="下一张">→</button>
+    </div>
+  </dialog>
+</body>
+</html>

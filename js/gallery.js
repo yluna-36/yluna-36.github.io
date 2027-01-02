@@ -52,6 +52,16 @@
     journeys?.querySelectorAll('[data-journey-year]').forEach(button => {
       button.onclick = () => filterTrips(button.dataset.journeyYear);
     });
+    const shelf = document.createElement('a');
+    shelf.href = '/inner/album/shelf/';
+    shelf.className = 'journey-entry secret-gallery-group';
+    shelf.dataset.pjax = 'false';
+    shelf.dataset.pjaxState = 'native';
+    const shelfTitle = document.createElement('span');
+    shelfTitle.textContent = '家里的二次元';
+    const shelfSubtitle = document.createElement('span');
+    shelfSubtitle.textContent = '2016 — 2027　手办、毛绒和周边 →';
+    shelf.append(shelfTitle, shelfSubtitle);
     const pageSize = 8;
     let selection = [];
     let index = 0;
@@ -79,7 +89,10 @@
 
       if (document.body.classList.contains('inner-site-active')) {
         if (!friends.isConnected) navigation.append(friends);
+        if (!shelf.isConnected) directory.prepend(shelf);
+        shelf.hidden = Boolean(active) || page !== 1 || !['albums', 'anime'].includes(category);
       } else {
+        shelf.remove();
         friends.remove();
       }
       navigation.hidden = false;
