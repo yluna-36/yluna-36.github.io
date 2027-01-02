@@ -27,28 +27,28 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  let mood='warm',gaze=0,side=0,cardNo=0,feedbackTimer=0;
  const topics=[
   {name:'樱桃',group:'相处',lines:[
-   '第一次见面，站长更喜欢提前约好行程，还是走到哪儿算哪儿？',
-   '遇到一件特别开心的事，站长会怎么和喜欢的人分享？',
-   '忙碌的一天结束后，站长喜欢怎样被关心？',
-   '两个人不说话也很自在，站长喜欢这样的相处吗？',
-   '如果彼此意见不一样，站长更希望怎么把事情说开？',
-   '如果两个人的爱好很不一样，站长会怎么安排一起度过的时间？'
+   '他怎么看慢热的人？',
+   '和新朋友聊天时，站长会留意什么？',
+   '有共同兴趣时，怎么让慢热的朋友也插得上话？',
+   '站长写过哪些和家人意见不同时的反思？',
+   '他为什么会重新想一遍家人给的建议？',
+   '从一个人反复做的选择里，能看出他的价值观吗？'
   ]},
   {name:'青柠',group:'日常',lines:[
-   '如果周六下午完全空下来，站长通常会怎么过？',
-   '最近有什么不起眼的小事，能让站长开心一整天？',
-   '累的时候，站长通常做什么让自己放松下来？',
-   '如果只是安静地坐一会儿，站长会选一个什么样的地方？',
-   '苏州有哪些地方，是站长愿意带朋友去第二次的？',
-   '冬天和朋友出门，站长最期待的一件小事是什么？'
+   '站长周末喜欢做什么？',
+   '站长提过哪些兴趣？',
+   '他喜欢哪种颜色的小图标？',
+   '站长为什么会在意发型没打发胶时的样子？',
+   '站长给小朋友折纸飞机时，发生了什么？',
+   '站长教孩子做贪吃蛇游戏时，听到了什么点子？'
   ]},
   {name:'香橙',group:'好奇心',lines:[
-   '如果只给我看一件作品，站长会选什么？',
-   '站长最近学会了什么，特别想和别人分享？',
-   '不赶进度的时候，站长喜欢慢慢琢磨什么？',
-   '如果两个人一起学点新东西，站长会想尝试什么？',
-   '站长怎么会想到做一个能碰杯的汽水铺？',
-   '站长最近对什么问题特别好奇？'
+   '站长建站的初衷是什么？',
+   '站长为什么喜欢和不同领域的人聊工作？',
+   '站长维护网站时，连什么小细节也改了？',
+   '站长对做产品的想法，后来有什么变化？',
+   '他参加开放日后，还在好奇什么？',
+   '站长做茶馆访谈时，有什么没想通的事？'
   ]}
  ];
  // Second deck invites a reflection, without guessing anything about the visitor.
@@ -226,19 +226,19 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  }
  function suggestions(msg=''){
   if(lane==='daily'){
-   if(!msg)return [['聊聊今天',smallTalk[0][0]],['问问诺亚',curious[0]]];
+   if(!msg)return [['聊聊今天',smallTalk[0][0]],['纸飞机的故事',topics[1].lines[4]]];
    if(/辛苦|忙|累|难过|心情/.test(msg))return [['听我说说','我想再说一会儿，你先听我说，好吗？'],['轻松一点',smallTalk[1][0]]];
    return [['接着聊','可以多和我说一点吗？'],['换个话题',smallTalk[2][0]]];
   }
   const direct=/周末|放假|休息日|假期/.test(msg);
   const work=/作品|项目|创作|动画|游戏/.test(msg);
   const social=/相处|恋爱|约会|关心|一起|关系/.test(msg);
-  const first=direct?['约他出门','如果想约站长一起出门，怎样开口比较自然？']:
-   work?['聊聊灵感','站长做这个作品的灵感来自哪里？']:
+  const first=direct?['约他出门','想从他的兴趣聊起，怎样邀他一起出门比较自然？']:
+   work?['聊聊细节',topics[2].lines[2]]:
    social?['聊聊日常',topics[1].lines[0]]:['他的周末',topics[1].lines[0]];
-  const second=social?['他的兴趣',topics[2].lines[1]]:
+  const second=social?['他的兴趣',topics[1].lines[1]]:
    trail.date?['试着邀约','如果想约对方'+({walk:'沿河散步',book:'逛书店',film:'看场电影'})[trail.date]+'，该怎么开口？']:
-   ['聊聊相处',topics[0].lines[0]];
+   ['聊聊慢热',topics[0].lines[0]];
   return [first,second];
  }
  function choices(opts=localPick){

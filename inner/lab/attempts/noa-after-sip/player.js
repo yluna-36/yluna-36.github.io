@@ -121,7 +121,7 @@
    holder.hidden=child.hidden=false;
    $('line').textContent='“这一次，换我听你说。”';
    fit();
-   if(!child.hasAttribute('src'))child.src='./play/?film';
+   if(!child.hasAttribute('src'))child.src='./play/?film&v=memory30';
    else child.dispatchEvent(new Event('movie-visibility'));
    child.focus({preventScroll:true});
    const rect=child.getBoundingClientRect();
