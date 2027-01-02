@@ -1,6 +1,29 @@
 /* The date and the soda chapter share a single camera, audio transport and character rig.
    Only an explicit, consented action sends a message to one selected service. */
 'use strict';
+// Resolve once per subtitle. A serious turn stays quiet even if a later line is labelled happy.
+function chooseNoaReaction({lane,prompt='',zh='',mood='warm',index=0,previous}){
+ const all=prompt+'\n'+zh, last=previous?.form;
+ const normal=act=>({form:'N',act});
+ if(previous?.act==='listen'||/去世|失去|病了|生病|住院|难过|难受|孤独|痛苦|害怕|压力|焦虑|委屈|伤心|失恋|分手|感情结束|拒绝|被拒|离婚|失望|不开心|不高兴|哭|眼泪|吵架|争吵|矛盾|冷战|生气|不愿|不想见|不同意|不舒服|不喜欢|不想谈|别卖萌|不要变|不想多待|不想再待|不想靠近|没什么好庆祝|没心情|别开玩笑|不心动|不想牵手|不要碰|不想碰|不愿意|别再|不要卖萌|自杀|伤害|暴力|骚扰|别碰|边界|不合适|求助|つらい|悲しい|別れ/.test(all))return normal('listen');
+ if(/安静|静静|累了|好累|很累|有点累|疲惫|困了|晚安|不想说话|陪.{0,5}坐|休息一会|おやすみ|疲れた/.test(all)||last==='D')
+  return index?{form:'D',act:index===1?'cozy':'settle'}:normal('cozy');
+ if(/碰杯|干杯|乾杯/.test(all)&&!previous)return normal('toast');
+ const playful=/好消息|庆祝|太棒|好开心|生日快乐|恭喜|赢了|好耶|成功了|太好了|哈哈哈|おめでとう/.test(all);
+ const tender=/心动|脸红|害羞|牵手|牵.{1,3}手|喜欢你|好想你|舍不得走|多待|再待一会|もう少し一緒/.test(all)
+  ||(lane==='intro'&&mood==='shy'&&/约会|浪漫|告白|表白/.test(all));
+ if(!index&&(tender||mood==='shy'))return normal('blush');
+ if(last==='Q'||(playful&&mood==='happy')||(index&&(tender||(previous?.act==='blush'&&mood==='happy'))&&mood!=='think')){
+  const first=last!=='Q';
+  const act=first?(tender?'note':'cheer'):mood==='think'?'think':
+   (mood==='happy'||mood==='shy')&&previous.act!=='wink'?'wink':'nod';
+  return {form:'Q',act};
+ }
+ if(/记得|笔记|记下|那次|小本子/.test(zh)&&previous?.act!=='note')return normal('note');
+ if(/开玩笑|猜猜|保密|逗你|猜对/.test(zh)&&previous?.act!=='wink')return normal('wink');
+ return normal(({curious:'curious',think:'think',shy:'blush',happy:'smile',soft:'soft'})[mood]||'nod');
+}
+
 function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readCup,collect}){
  const $=id=>document.getElementById(id),show=(id,yes)=>{$(id).hidden=!yes};
  const text=(id,s)=>{if($(id).textContent!==s)$(id).textContent=s};
@@ -209,20 +232,36 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   const b=s.beats[i];
   mood=b.mood;
   Object.assign(s,{str:b.sub,i,start:clock,duration,sync:null,done:true});
+  direct(s,i);
   drawText('诺亚',b.sub,'AI 回复');
   show('nextLine',true);show('replayLine',false);
   $('nextLine').querySelector('span').textContent=(i+1)+' / '+(waiting==='stream'?'…':s.beats.length);
   $('nextLine').setAttribute('aria-label','第 '+(i+1)+' 句');
   lastDraw=-10;
  }
+ function talkForm(){
+  return !speech?.manual&&!reduce.matches&&speech?.cue?speech.cue.form:trail.form||'N';
+ }
+ function direct(s,i){
+  if(!choose.has('pet')||!ai||s.kind!=='AI 回复'||s.manual)return;
+  const cues=s.cues||(s.cues=[]);
+  for(let j=cues.length;j<=i;j++){
+   const b=s.beats?.[j];
+   cues.push(chooseNoaReaction({lane,prompt:waiting==='stream'?client.attempted:client.last,
+    zh:b?.sub||s.pages[j],mood:b?.mood||s.pose,index:j,previous:cues[j-1]}));
+  }
+  if(s.cue!==cues[i]||!s.done||!i&&clock-s.cueStarted>4)s.cueStarted=clock;
+  s.cue=cues[i];formLabel();
+ }
  function formLabel(){
-  const form=trail.form||'N';
+  const form=talkForm();
   text('changeForm',({N:'原貌',Q:'Q 版',D:'团子'})[form]+'  ↻');
   $('changeForm').setAttribute('aria-label','切换形态，下一种为'+({N:'Q 版',Q:'团子',D:'原貌'})[form]);
  }
  press('changeForm',()=>{
   if(!active||waiting||cut||work!=='talk')return;
-  trail.form=({N:'Q',Q:'D',D:'N'})[trail.form]||'Q';
+  trail.form=({N:'Q',Q:'D',D:'N'})[talkForm()];
+  if(speech?.cue)speech.manual=true;
   formLabel();lastDraw=-10;
   if(!reduce.matches)$('world').animate?.([{opacity:.83},{opacity:1}],{duration:190});
  });
@@ -232,6 +271,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   if(s.beats)mood=s.beats[i].mood;
   const str=s.pages[i],{spans,total}=syllables(str);
   Object.assign(s,{str,i,start:clock,spans,total,duration:Math.max(1.3,total+.06),sync:null,done:false});
+  direct(s,i);
   drawText('诺亚',str,s.kind);
   show('nextLine',s.pages.length>1);
   show('replayLine',s.pages.length===1);
@@ -313,12 +353,48 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   }
   lips=japanese.lips()||lips;
   if(still)return {x:0,y:0,dx:0,dy:0,tilt:0,blink:0,grin:smile*.4,blush:0,lips:zero};
-  return {x:-2.35*lookDown+g*glance*(q?1.23:-1.06)+.25*slow+gaze,
+  const v={x:-2.35*lookDown+g*glance*(q?1.23:-1.06)+.25*slow+gaze,
    y:3.23*lookDown+(soft?.82:0)*g+.71*nod-.43*g,
    tilt:(q?1.19:shy?-.97:soft?.85:joy?.65:.26)*g+.36*nod-.8*lookDown+1.04*pulse,
    dx:.72*slow+(shy?-1.63:q?1.13:-.68)*g-.96*lookDown,
    dy:2.25*lookDown+nod*(joy?3.43:2.13)+.8*slow+.7*pulse-.54*g,
    grin:smile*(.21+.79*g)+.27*pulse-(thinking?.23:0),blush:(shy?.72:joy?.37:.13)*g,blink,lips};
+  const act=!thinking&&!s?.manual&&s?.cue?.act;
+  if(!act)return v;
+  // Time offsets follow the active phrase. Never synthesize or override its phonemes.
+  const elapsed=clock-s.cueStarted;
+  const beat=(a,b,c,d)=>SnowNotes.beat(elapsed,a,b,c,d);
+  const hear=beat(.02,.48,.83,1.85),feel=beat(.16,.79,1.28,2.24);
+  const closeEyes=beat(.54,.72,.95,1.32);
+  if(act==='listen'||act==='soft'||act==='cozy'||act==='settle'){
+   const sleepy=act==='cozy'||act==='settle';
+   v.grin=sleepy?.1*g:0;v.blush=.08*g;
+   v.tilt=.26*slow+1.24*hear;v.y+=2*hear;v.dy+=2.4*hear;
+   v.reach=-5*hear;v.wrist=.012*hear;
+   v.curve=sleepy?closeEyes:0;
+   v.blink=Math.max(v.blink,sleepy?closeEyes:.38*hear);
+   if(act==='settle'){
+    const rest=typing?0:s.cues[s.i-1]?.act==='settle'?1:ease(elapsed/1.18);
+    v.tilt-=2.4*rest;v.dy+=(4+1.7*slow)*rest;v.blink=Math.max(v.blink,rest);
+   }
+  }else if(act==='blush'){
+   v.x-=4.6*feel;v.y+=2.8*feel;v.tilt-=1.27*feel;
+   v.dy+=3.2*feel;v.blink=Math.max(v.blink,.34*feel);
+   v.blush=Math.max(v.blush,.93*feel);v.reach=-3.3*feel;v.wrist=.009*feel;
+  }else if(act==='note'){
+   v.x+=3.6*hear;v.y+=2.1*hear;v.dy+=3.2*hear;v.tilt-=1.54*hear;
+   v.blush+=.42*feel;v.note=elapsed;
+  }else if(act==='wink'){
+   v.wink=v.curve=beat(.32,.48,.68,.91);v.tilt+=1.3*hear;v.grin+=.19*feel;
+  }else if(act==='curious'||act==='think'){
+   v.surprise=act==='curious'?.82*hear:0;v.dy-=2*v.surprise;
+   v.x+=(act==='think'?-3:2)*hear;v.tilt+=.83*hear;
+  }else if(act==='cheer'||act==='smile'){
+   v.curve=closeEyes;v.blink=Math.max(v.blink,closeEyes);v.grin+=.24*hear;
+   v.lift=beat(.05,.91,1.33,2.34);
+  }else if(act==='toast')v.lift=beat(.04,.86,1.47,2.53);
+  else v.blink=Math.max(v.blink,.36*nod);
+  return v;
  }
  function updateSend(){
   clearTimeout(cooldown);
@@ -456,14 +532,18 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
    if(!japanese.held&&speech?.done&&speech.i+1<speech.pages.length&&clock-speech.start>speech.duration+.88)page(speech,speech.i+1);
    const typing=document.activeElement===draft&&!waiting;
    const expression=acting(typing);
-   const still=trail.form==='Q'?13.03:trail.form==='D'?13.93:39.55;
-   s=draw(still,{route:trail.form==='D'?1:0,flavor:trail.flavor,quiet:true,
+   const form=talkForm();
+   const still=form==='Q'?13.03+2.24*(expression.lift||0):form==='D'?13.93:39.55;
+   s=draw(still,{route:form==='D'?1:0,flavor:trail.flavor,quiet:true,
     air,live:reduce.matches?0:air,answer:0,performance:expression,
+    blend:choose.has('pet')&&ai&&!reduce.matches&&!speech?.manual,
     tap:reduce.matches?0:SnowNotes.pulse(clock-tap,.065)});
    position('respond',s.target,.8);position('cheers',s.g.attach(0,-83),.902);
    stage.dataset.phase=japanese.playing?'speaking':waiting==='chat'?'thinking':typing?'listening':speech&&!speech.done&&mood!=='hush'?'speaking':'idle';
-   stage.dataset.clip='';stage.dataset.route=trail.form==='D'?'1':trail.form==='Q'?'0':'pending';
+   stage.dataset.clip='';stage.dataset.route=form==='D'?'1':form==='Q'?'0':'pending';
   }
+  const reaction=!cut&&!reduce.matches&&!speech?.manual&&speech?.cue?.act;
+  stage.dataset.reaction=reaction||'rest';
   stage.dataset.form=s.form;stage.dataset.viseme=Number(s.lips[0]).toFixed(3);
   stage.dataset.pose=mood;
  }

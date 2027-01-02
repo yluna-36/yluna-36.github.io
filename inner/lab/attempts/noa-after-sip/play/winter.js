@@ -532,10 +532,10 @@ function SodaFace(B,M){
  }
  function eye(X,Y,angle,side,s){
   c.save();c.translate(X,Y);c.rotate(angle);c.scale(side,1);
-  const b=s.blink,open=1-b,joy=s.smile;
-  const ease=1.37+1.33*joy+1.03*s.down-.47*s.end;
+  const b=Math.max(s.blink,side>0?(s.wink||0):0),open=1-b,joy=s.smile;
+  const ease=-3.8*(s.surprise||0)+1.37+1.33*joy+1.03*s.down-.47*s.end;
   // Two edges of the lid meet with a slight outer lift. Cubic controls share end points.
-  const a=L(-2.5+ease,5,b),mid=L(-16.8+ease,16.8-21.62*s.giggle,b),m2=L(-13.3+ease,14.9-21.64*s.giggle,b),e=L(-.35+ease,5.1,b);
+  const a=L(-2.5+ease,5,b),mid=L(-16.8+ease,16.8-21.62*Math.max(s.giggle,s.curve||0),b),m2=L(-13.3+ease,14.9-21.64*Math.max(s.giggle,s.curve||0),b),e=L(-.35+ease,5.1,b);
   const lash='M-43 '+a+' C-24 '+mid+' 19 '+m2+' 35.6 '+e;
   let ell=L(16.3,13.3,joy);
   const irisX=side*s.lookX,irisY=s.lookY;
@@ -1821,7 +1821,7 @@ function WinterTable(c,art,Path,make,L){
    head();face(s);c.restore();c.restore();
   };
   clip('M320 0H1360V868H320Z',drawBody);
-  rest();arm(s);
+  c.save();pivot(1100,840,s.wrist||0,s.reach||0,0);rest();c.restore();arm(s);
  }
  function ring(s){
   const [x,y,a,k]=s.crown;
@@ -1973,8 +1973,37 @@ function WinterTable(c,art,Path,make,L){
   }
   if(s.tap>0){const [x,y]=s.target;star(x+164,y-114,14,s.tap)}
  }
+ // A transient illustration only. No chat data is written to the notebook.
+ function notebook(w,z,sweet){
+  const show=M.step(w,0,.36)*(1-M.step(w,1.86,2.38));
+  if(!show)return;
+  c.save();c.scale(ww/W,hh/H);c.globalAlpha=show;
+  c.translate(1162,404+12*(1-show)+2.2*sin(z*2.2));c.rotate(.085);c.scale(.95+show*.05,.95+show*.05);
+  c.shadowColor='#2c123d55';c.shadowBlur=13;c.shadowOffsetY=6;
+  c.fillStyle='#fff6e7';c.beginPath();c.roundRect(-51,-65,106,130,9);c.fill();
+  c.shadowBlur=0;c.shadowOffsetY=0;c.fillStyle='#bce6f9';c.fillRect(-54,-54,112,13);
+  c.lineCap='round';
+  function line(x,y,u,v,color,sz=3){c.lineWidth=sz;c.strokeStyle=color;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()}
+  for(let j=0;j<4;j++)line(-30+j*21,-72,-30+j*21,-60,'#6a557a',5);
+  for(let j=0;j<3;j++){
+   const yy=j*19-24,progress=M.step(w,.13+j*.34,.45+j*.34);
+   line(-33,yy+4,37,yy+4,'#c5cde1',1.8);
+   if(progress>0)line(-30,yy,-30+(j===2?37:63)*progress,yy,'#897496',3);
+  }
+  const v=M.step(w,1.36,1.74);if(sweet&&v){c.translate(4,39);c.scale(v,v);c.fillStyle='#c84765';c.fill(new Path('M0 12 C-24 -3 -10 -17 0 -7 C10 -17 24 -3 0 12'))}
+  c.restore();
+ }
+ let priorForm,fadeAt,previousFrame;
  function drawFrame(t,options={}){
   const s=score(t,options);
+  // Blend just the old painting for a few frames. Dialogue and audio stay live.
+  if(!options.blend)previousFrame=null;
+  else if(priorForm&&s.form!==priorForm){
+   previousFrame=make(ww,hh);
+   previousFrame.getContext('2d').drawImage(c.canvas,0,0);
+   fadeAt=s.z;
+  }
+  priorForm=options.blend?s.form:null;
   // Acting cues are small additive adjustments to the seated rig. They are
   // disabled during contact, so the player's glass and hers stay constrained.
   if(options.performance&&s.form==='N'){
@@ -1983,6 +2012,12 @@ function WinterTable(c,art,Path,make,L){
    s.blink=Math.max(s.blink,v.blink);s.smile=M.unit(s.smile+v.grin);
    s.blush=M.unit(s.blush+v.blush);s.crown[0]+=v.dx*.67;s.crown[1]+=v.dy*.26;
    s.crown[2]+=rad(v.tilt*.4);s.lips=v.lips;
+   s.wink=v.wink;s.curve=v.curve;s.surprise=v.surprise;s.wrist=v.wrist;s.reach=v.reach;
+   if(v.lift){
+    const h=v.lift;
+    s.p={...s.p,...M.ring(644+9*h,739-29*h,rad(-1.6*h),-Math.asin(8.2/64)+.016*h,1,false),h};
+    s.fluid=[.009*h*sin(4*s.z),.56*h*cos(5*s.z)];
+   }
   }
   if(options.performance&&s.kid){
    const v=options.performance,k=s.kid;
@@ -1993,7 +2028,7 @@ function WinterTable(c,art,Path,make,L){
     k.head.smile=M.unit(.32+1.45*v.grin);
     k.head.look+=v.x*.9;k.head.angle+=rad(v.tilt*.74);
     k.head.dy+=v.dy*.75;k.head.dx+=v.dx*.7;
-    k.head.sad=M.unit(-v.grin*2.7);
+    k.head.sad=M.unit(-v.grin*2.7);k.head.wink=v.wink||0;
    }else{
     k.snow.tilt+=rad(v.tilt*.83);
     k.snow.look+=v.x*.79;
@@ -2013,6 +2048,12 @@ function WinterTable(c,art,Path,make,L){
   }
   guest(s);
   c.setTransform(1,0,0,1,0,0);
+  if(options.performance?.note!=null)notebook(options.performance.note,s.z,s.form==='Q');
+  if(previousFrame){
+   const k=M.step(s.z-fadeAt,0,.21);
+   if(k===1)previousFrame=null;
+   else{c.save();c.globalAlpha=1-k;c.drawImage(previousFrame,0,0);c.restore()}
+  }
   return s;
  }
  return drawFrame;
