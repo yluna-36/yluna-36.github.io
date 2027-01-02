@@ -1,7 +1,7 @@
-/* Only the Japanese sentence from the current reply can leave the chat service.
+/* Only the Japanese dialogue from the current reply can leave the chat service.
    Decode in RAM, sync the existing rig to the playback clock, and drop it on exit. */
 'use strict';
-function WinterVoice({$,show,text,press,tell,view,quiet,here,stopReading,changed}){
+function WinterVoice({$,show,text,press,tell,view,quiet,here,stopReading,changed,showBeat}){
  const prompt=$('sipPrompt'),button=$('sipRead');
  const samples={
   daily:{line:'先生、おかえりなさい。',sub:'老师，欢迎回来。',path:'./art/welcome-ja.wav',cues:'xnnnnneeeeennnnnneeeeeeeeeeeeeeeexxxxxxxxxxxxxxxxxxxxxxxxxxxooooonnnaaaaeeeenniiinnaaannnnaaaaaiiiixxxxxxxxxxxxxxxx'},
@@ -24,8 +24,9 @@ function WinterVoice({$,show,text,press,tell,view,quiet,here,stopReading,changed
   $('sipAsk').setAttribute('aria-pressed',String(auto));
   $('sipAsk').title=auto?'关闭本次聊天的自动配音':'为本次聊天开启自动配音';
   text('sipAsk',auto?'自动配音':'开启配音');
+  $('nextLine').disabled=!!task;
   if(!available)return;
-  const label=task?(task.node?'停止播放':'取消配音'):cached?'再听一次':line.path?'听日语问候':'听诺亚说';
+  const label=task?((task.node||task.line.parts&&task.buffer)?'停止播放':'取消配音'):cached?'再听一次':line.path?'听日语问候':'听诺亚说';
   text('sipLabel',label);button.title=label;
   button.dataset.active=task?'true':'false';button.setAttribute('aria-label',label);
   button.setAttribute('aria-pressed',String(!!task));
@@ -40,7 +41,8 @@ function WinterVoice({$,show,text,press,tell,view,quiet,here,stopReading,changed
   if(t){
    if(t.timer)clearTimeout(t.timer);
    clearInterval(t.elapsed);t.ctl.abort();
-   if(t.requested&&!t.buffer)t.line.cancel();
+   clearTimeout(t.gap);t.release?.();
+   if(t.line.parts)t.pending?.cancel();else if(t.requested&&!t.buffer)t.line.cancel();
    if(t.node){
     t.node.onended=null;
     try{t.node.stop();t.node.disconnect()}catch{}
@@ -58,6 +60,63 @@ function WinterVoice({$,show,text,press,tell,view,quiet,here,stopReading,changed
   // Resume on the trusted click, before any network wait, including on iOS.
   return ctx.resume();
  }
+ // One synthesis in flight. Prepare the next clip while this one is sounding.
+ async function playlist(t,line){
+  const remembered=repeat?.line===line?repeat.clips:null;
+  const clips=remembered||[];
+  const total=line.parts.length;
+  const live=()=>task===t&&!t.ctl.signal.aborted&&here()&&!quiet()&&choice()===line&&view().speech===t.speech;
+  const check=()=>{if(!live())throw Error('stopped')};
+  const get=async i=>{
+   if(clips[i])return clips[i];
+   const part=line.parts[i];
+   if(!part.valid)throw Error('expired');
+   t.requested=true;t.pending=part;
+   const status=label=>{if(live()&&!t.node)tell(label+' · '+(i+1)+' / '+total)};
+   status('正在配音');
+   let data;
+   try{data=await part.request(t.ctl.signal,status)}
+   catch(e){if(['busy','offline'].includes(e.message))t.pending=null;throw e}
+   t.pending=null;check();
+   const buffer=await ctx.decodeAudioData(data.audio);
+   check();
+   if(!buffer.duration||buffer.duration>16.1)throw Error('audio');
+   const cues=Math.abs(data.cues.length-buffer.duration*50)<=1?data.cues:'';
+   return clips[i]={buffer,cues};
+  };
+  const prepare=i=>get(i).then(value=>({value}),error=>({error}));
+  t.timer=setTimeout(()=>{if(task===t){stop();tell('配音超时，文字还在。',4800)}},260000);
+  await openingContext();check();
+  let next=prepare(0);
+  for(let i=0;i<total;i++){
+   if(i&&!clips[i])tell('正在配音 · '+(i+1)+' / '+total);
+   const r=await next;check();
+   if(r.error)throw r.error;
+   if(ctx.state!=='running')throw Error('tap');
+   const {buffer,cues}=r.value;
+   const node=ctx.createBufferSource();node.buffer=buffer;node.connect(ctx.destination);
+   Object.assign(t,{buffer,cues,node,start:ctx.currentTime});
+   const part=line.parts[i];
+   showBeat(t.speech,i,buffer.duration);
+   text('sourceMark','日语配音');
+   $('meet').dataset.japanese='playing';
+   $('meet').dataset.lipSync=cues?'phones':'volume';
+   const finished=new Promise(resolve=>{node.onended=resolve;t.release=resolve});
+   node.start(t.start);tell('');refresh();
+   if(i+1<total)next=prepare(i+1);
+   await finished;check();
+   node.onended=null;node.disconnect();t.node=null;t.release=null;
+   $('meet').dataset.japanese='pause';$('meet').removeAttribute('data-lip-sync');
+   if(i+1<total){
+    await new Promise(resolve=>{t.release=resolve;t.gap=setTimeout(resolve,part.mood==='soft'||part.mood==='think'?270:160)});
+    t.release=null;check();
+   }
+  }
+  t.speech.done=true;
+  forget();repeat={line,clips};expiry=setTimeout(()=>{forget();refresh()},60000);
+  stop();
+ }
+
  async function play(line){
   if(!line||choice()!==line||!here()||task||quiet())return;
   if(quiet()){tell('先点右上角的小喇叭开启声音。',4000);return}
@@ -66,6 +125,7 @@ function WinterVoice({$,show,text,press,tell,view,quiet,here,stopReading,changed
   stopReading();t.speech.done=true;
   refresh();
   try{
+   if(line.parts){await playlist(t,line);return}
    t.timer=setTimeout(()=>t.ctl.abort(),229000);
    await openingContext();
    if(task!==t)return;
@@ -161,9 +221,9 @@ function WinterVoice({$,show,text,press,tell,view,quiet,here,stopReading,changed
  function confirmVoice(line,session){
   const {client}=view();if(!client)return;
   stopReading();confirming={line,session,client};
-  text('sipTitle',session?'开启这次聊天的日语配音？':'听诺亚说这一句');
+  text('sipTitle',session?'开启这次聊天的日语配音？':'听诺亚说这段话');
   show('sipLine',!!line);text('sipLine',line?.line||'');
-  text('sipInfo',session?'仅将诺亚的日语台词发到站长电脑临时合成。当前可读台词和后续回答会自动播放，仍显示中文字幕。随时可关闭。':'只将上面这句日语发到站长电脑临时合成。确认其中没有隐私后再播放。');
+  text('sipInfo',session?'仅将诺亚的日语台词发到站长电脑临时合成。当前可读台词和后续回答会自动播放，仍显示中文字幕。随时可关闭。':'只将上面的日语台词逐句发到站长电脑临时合成。确认其中没有隐私后再播放。');
   text('sipAccept',session?'同意并开启':'同意并播放');
   prompt.showModal();
  }

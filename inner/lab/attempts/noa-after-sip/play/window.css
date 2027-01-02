@@ -361,12 +361,16 @@ body.atTable{position:fixed;inset:var(--topInset,0px) 0 auto;overflow:hidden;ove
 .nameLine #sipAsk{background:transparent;color:#d6ccdf;border-color:transparent;padding:0 5px}
 .nameLine #sipRead:hover,.nameLine #sipAsk:hover{background:#40557b;color:#fff}
 #meet[data-japanese] #sourceMark{color:#b2e5ff}
-#sipPrompt{background:linear-gradient(155deg,#272f51,#18182d);color:#f7edf2;
+#changeForm{position:absolute;top:10px;right:10px;z-index:6;min-height:34px;padding:0 13px;font:500 13px/1.4 var(--sans);color:#fff3dc;border:1px solid #f5d7bc52;background:#141a37cc;border-radius:19px;letter-spacing:.04em;backdrop-filter:blur(4px)}
+#changeForm:hover,#changeForm:focus-visible{background:#38395a;color:#fff}
+#meet[data-japanese] #nextLine{pointer-events:none}
+#meet[data-japanese] #dialogue{animation:none}
+#sipPrompt{max-height:90dvh;overflow:auto;background:linear-gradient(155deg,#272f51,#18182d);color:#f7edf2;
  width:min(420px,91vw);max-height:86dvh;overflow:auto;margin:auto;padding:24px 22px 19px;
  border:1px solid #d9e6ff38;border-radius:20px;box-shadow:0 20px 64px #05081ca8}
 #sipPrompt::backdrop{background:#04091fba;backdrop-filter:blur(4px)}
 #sipPrompt h2{font:600 19px/1.45 var(--serif);color:var(--cream)}
-#sipLine{font:500 18px/1.7 var(--serif);padding:16px 0;color:#fff;overflow-wrap:anywhere}
+#sipLine{white-space:pre-line;max-height:39dvh;overflow-y:auto;font:500 18px/1.7 var(--serif);padding:16px 0;color:#fff;overflow-wrap:anywhere}
 #sipInfo{font-size:14px;line-height:1.75;color:#dfdef2}
 #sipPrompt div{display:flex;justify-content:flex-end;gap:10px;padding-top:18px}
 #sipPrompt button{background:#ffffff0b;border:1px solid #f4e7fa2b;padding:8px 15px;border-radius:14px}

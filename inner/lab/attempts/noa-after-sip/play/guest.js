@@ -143,7 +143,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
    show('readOption',!!synthVoice);
   }catch{}
  }
- const japanese=WinterVoice({$,show,text,press,tell,changed:viewMode,here:isHere,quiet:()=>sound.muted,stopReading,
+ const japanese=WinterVoice({$,show,text,press,tell,showBeat,changed:viewMode,here:isHere,quiet:()=>sound.muted,stopReading,
   view:()=>({ok:active&&ai&&!waiting&&!cut&&!outage&&work==='talk'&&!isFile,lane,speech,client,voice:client?.voice,outage})});
  function stopVoice(){stopReading();japanese.stop()}
  function stopReading(){
@@ -204,8 +204,32 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   text('dialogue',msg);
   stage.dataset.source=kind==='AI 回复'?'answer':kind==='本地剧情'?'local':kind==='原声'?'voice':kind==='等候'?'thinking':'other';
  }
+ function showBeat(s,i,duration){
+  if(s!==speech||!s.beats||!s.beats[i])return;
+  const b=s.beats[i];
+  mood=b.mood;
+  Object.assign(s,{str:b.sub,i,start:clock,duration,sync:null,done:true});
+  drawText('诺亚',b.sub,'AI 回复');
+  show('nextLine',true);show('replayLine',false);
+  $('nextLine').querySelector('span').textContent=(i+1)+' / '+s.beats.length;
+  $('nextLine').setAttribute('aria-label','第 '+(i+1)+' 句，共 '+s.beats.length+' 句');
+  lastDraw=-10;
+ }
+ function formLabel(){
+  const form=trail.form||'N';
+  text('changeForm',({N:'原貌',Q:'Q 版',D:'团子'})[form]+'  ↻');
+  $('changeForm').setAttribute('aria-label','切换形态，下一种为'+({N:'Q 版',Q:'团子',D:'原貌'})[form]);
+ }
+ press('changeForm',()=>{
+  if(!active||waiting||cut||work!=='talk')return;
+  trail.form=({N:'Q',Q:'D',D:'N'})[trail.form]||'Q';
+  formLabel();lastDraw=-10;
+  if(!reduce.matches)$('world').animate?.([{opacity:.83},{opacity:1}],{duration:190});
+ });
+
  function page(s,i){
   stopVoice();
+  if(s.beats)mood=s.beats[i].mood;
   const str=s.pages[i],{spans,total}=syllables(str);
   Object.assign(s,{str,i,start:clock,spans,total,duration:Math.max(1.3,total+.06),sync:null,done:false});
   drawText('诺亚',str,s.kind);
@@ -219,7 +243,8 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  }
  function reply(msg,pose='warm',kind='本地剧情',log=true){
   stopVoice();
-  mood=pose;const s={pages:pages(msg),kind,pose,id:++seq,msg};
+  mood=pose;const beats=kind==='AI 回复'&&client?.phrases?.map(p=>p.sub).join('')===msg?client.phrases:null;
+  const s={beats,pages:beats?beats.map(b=>b.sub):pages(msg),kind,pose,id:++seq,msg};
   if(log)add('诺亚',msg,kind);
   speech=s;lastTalk={msg,pose,kind};
   page(s,0);lastDraw=-10;
@@ -262,7 +287,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  function acting(typing){
   const s=speech,age=s?clock-s.start:0,thinking=waiting==='chat';
   const phase=s?.sync?Math.min(s.total,s.sync.pos+(clock-s.sync.at)*.85):age;
-  const timed=!thinking&&s&&!s.done&&age>=0&&age<s.duration&&phase<=s.total;
+  const timed=japanese.playing||!thinking&&s&&!s.done&&age>=0&&age<s.duration&&phase<=s.total;
   const pose=thinking?'think':typing?'read':mood;
   const still=reduce.matches;
   const slow=still?0:Math.sin(air*1.11);
@@ -273,10 +298,10 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   const glance=SnowNotes.beat(age,.02,.13,.35,.76);
   const pulse=SnowNotes.beat(clock-tap,0,.16,.28,.67);
   const smile=joy?.35:shy?.18:soft?-.08:q?.04:.1;
-  const lookDown=thinking?1:typing?.75:shy?.85*glance:0;
+  const lookDown=thinking?1:pose==='think'?.5*glance:typing?.75:shy?.85*glance:0;
   const blink=Math.max(SnowNotes.pulse(clock-tap,.034),s&&pose!=='hush'?SnowNotes.pulse(age,s.duration+.026):0);
   const zero=[0,0,0,0,0];let lips=zero;
-  if(timed&&pose!=='hush'&&!s.pause){
+  if(timed&&!japanese.held&&pose!=='hush'&&!s.pause){
    const j=s.spans.findIndex(a=>a.end>phase),a=s.spans[j];
    if(a&&a.group>0&&phase>a.at){
     const f=(phase-a.at)/(a.end-a.at),close=a.group===1;
@@ -351,6 +376,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   $('voice').setAttribute('aria-label',$('voice').title);
   $('voice').querySelector('use').setAttribute('href',sound.muted?'#ic-mute':'#ic-sound');
   $('voice').disabled=!hasAudio;
+  formLabel();show('changeForm',active&&talk&&!busy&&!playing);
   for(const id of ['respond','cheers'])show(id,active&&talk&&!busy&&!playing);
   $('cheers').classList.toggle('call',current==='raise');
   show('filmLink',!embedded&&!isFile);
@@ -430,7 +456,8 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
    if(!japanese.held&&speech?.done&&speech.i+1<speech.pages.length&&clock-speech.start>speech.duration+.88)page(speech,speech.i+1);
    const typing=document.activeElement===draft&&!waiting;
    const expression=acting(typing);
-   s=draw(39.55,{route:trail.form==='D'?1:0,flavor:trail.flavor,quiet:true,
+   const still=trail.form==='Q'?13.03:trail.form==='D'?13.93:39.55;
+   s=draw(still,{route:trail.form==='D'?1:0,flavor:trail.flavor,quiet:true,
     air,live:reduce.matches?0:air,answer:0,performance:expression,
     tap:reduce.matches?0:SnowNotes.pulse(clock-tap,.065)});
    position('respond',s.target,.8);position('cheers',s.g.attach(0,-83),.902);
@@ -458,7 +485,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   if(!outage)tell('');viewMode();
  }
  function react(){
-  if(cut||waiting||work!=='talk')return;
+  if(cut||waiting||work!=='talk'||japanese.held)return;
   if(clock-tap<.44)return;tap=clock;
   if(current==='start'&&!reduce.matches){startClip('greet');return}
   if(!speech||speech.done){
@@ -709,7 +736,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   if(embedded&&frameOwner){frameOwner.dispatchEvent(new CustomEvent('return-to-movie'));return}
   if(panel.open)closeDiary();
   if(cut)finishClip();stopVoice();japanese.forget();active=false;draft.blur();
-  show('respond',false);show('cheers',false);show('dateNav',false);show('meet',false);
+  show('changeForm',false);show('respond',false);show('cheers',false);show('dateNav',false);show('meet',false);
   window.visualViewport?.removeEventListener('resize',resize);
   window.visualViewport?.removeEventListener('scroll',resize);window.removeEventListener('resize',resize);
   document.body.classList.remove('atTable');
@@ -718,7 +745,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   backToGame(wasPlaying,trail.flavor);$('talkOpen').focus({preventScroll:true});
  }
  function advanceText(){
-  const s=speech;if(!s||cut||waiting)return;
+  const s=speech;if(!s||cut||waiting||japanese.held)return;
   page(s,s.i===s.pages.length-1?0:s.i+1);
  }
  for(let i=0;i<3;i++)press('option'+i,()=>{if(work==='talk'&&pick[i])go(pick[i])});

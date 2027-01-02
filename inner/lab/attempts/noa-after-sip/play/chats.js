@@ -95,11 +95,30 @@ function WinterChats(){
   }
   return {line,sub:info.sub,request,cancel,get valid(){return !ended&&Date.now()<until}};
  }
+ // The text and mood timeline is usable even if speech is unavailable.
+ function beats(data,answer){
+  if(!Array.isArray(data)||data.length<3||data.length>5)return null;
+  if(data.some(p=>!p||typeof p.sub!=='string'||!p.sub.trim()||p.sub.length>48))return null;
+  if(data.map(p=>p.sub).join('')!==answer)return null;
+  return data.map(p=>({sub:p.sub,mood:['happy','soft','warm','shy','think','curious'].includes(p.mood)?p.mood:'warm'}));
+ }
+ function bundle(v,bearer,answer,phrases){
+  if(!v?.parts)return listen(v,bearer,answer);
+  if(!phrases||!Array.isArray(v.parts)||v.parts.length!==phrases.length)return null;
+  const parts=v.parts.map((p,i)=>{
+   const clip=listen(p,bearer,phrases[i].sub);
+   return clip?Object.assign(clip,{mood:phrases[i].mood}):null;
+  });
+  if(parts.some(p=>!p)||new Set(v.parts.map(p=>p.ticket)).size!==parts.length)return null;
+  return {line:parts.map(p=>p.line).join('\n'),sub:answer,parts,cancel(){parts.forEach(p=>p.cancel())},
+    get valid(){return parts.every(p=>p.valid)}};
+ }
+
  function channel(mode){
   const daily=mode==='daily';
-  let visitor='',opened=0,busy=false,until=0,pending=null,history=[],epoch=0,agreed=false,voice=null,auto=false;
+  let visitor='',opened=0,busy=false,until=0,pending=null,history=[],epoch=0,agreed=false,voice=null,auto=false,phrases=null;
   function clear(){
-   voice?.cancel();voice=null;auto=false;epoch++;agreed=false;visitor='';opened=0;pending=null;history=[];
+   voice?.cancel();voice=null;phrases=null;auto=false;epoch++;agreed=false;visitor='';opened=0;pending=null;history=[];
    // Local clearing doesn't waive the site's cooldown.
   }
   const remaining=()=>Math.max(0,Math.ceil((until-Date.now())/1000));
@@ -137,10 +156,10 @@ function WinterChats(){
     if(id!==epoch)throw Error('cancelled');
     agreed=true;
     if(!pending||pending.message!==message){
-     pending={message,requestId:requestID(),history:context(),v15:'ja-zh'};
+     pending={message,requestId:requestID(),history:context(),v15:'story-v33'};
      if(daily)pending.page=location.pathname.slice(0,240);
     }
-    voice?.cancel();voice=null;
+    voice?.cancel();voice=null;phrases=null;
     let r;
     try{r=await post(daily?'/v1/chat':intro+'chat',pending,daily?siteKey:visitor)}
     catch(err){
@@ -152,7 +171,8 @@ function WinterChats(){
     if(r.duplicate)throw Object.assign(Error('duplicate'),{duplicate:true,state:r.status});
     const answer=daily?r.result?.text:r.reply;
     if(typeof answer!=='string'||!answer.trim())throw Error('empty_reply');
-    voice=listen(r.v15,daily?siteKey:visitor,answer);
+    phrases=beats(r.dialogue,answer);
+    voice=bundle(r.v15,daily?siteKey:visitor,answer,phrases);
     history.push({role:'user',content:message},{role:'assistant',content:answer.trim()});
     history=history.slice(-4);pending=null;
     return answer.trim();
@@ -171,7 +191,7 @@ function WinterChats(){
     clear();
    }finally{busy=false}
   }
-  return {submit,end,clear,expired,remaining,get auto(){return auto},set auto(v){auto=v===true},get ready(){return agreed},get voice(){return voice},
+  return {submit,end,clear,expired,remaining,get auto(){return auto},set auto(v){auto=v===true},get ready(){return agreed},get voice(){return voice},get phrases(){return phrases},
    get last(){return history.at(-2)?.content||''},get attempted(){return pending?.message||''},
    get expiresIn(){return visitor?Math.max(0,opened+1800000-Date.now()):0}};
  }
