@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' data: blob:; connect-src 'self' https://noa-pet-api-643360244067.asia-east1.run.app; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' data: blob:; connect-src 'self' https://noa-pet-api-643360244067.asia-east1.run.app; base-uri 'none'; object-src 'none'; form-action 'none'">
 <title>和诺亚聊聊 · 雪夜的汽水 | YLUNA</title>
 <meta name="description" content="和诺亚自由聊天，也可以切到「恋爱先聊聊」了解站长，在同一个镜头里看她的反应。还可以和她碰杯，收集十九个瞬间。"><meta name="theme-color" content="#111529"><link rel="icon" href="data:,">
 <link rel="stylesheet" href="./view.css">
@@ -15,9 +15,11 @@
 <script defer src="./load.js"></script>
 <script defer src="./winter.js?v=moods37"></script>
 <script defer src="./lines.js?v=seats1"></script>
-<script defer src="./chats.js?v=date43"></script>
+<link rel="stylesheet" href="./pictures.css?v=paint45">
+<script defer src="./pictures.js?v=paint45"></script>
+<script defer src="./chats.js?v=paint45"></script>
 <script defer src="./sip.js?v=flow34"></script>
-<script defer src="./guest.js?v=date43"></script>
+<script defer src="./guest.js?v=paint45"></script>
 <script defer src="./play.js?v=seats1"></script>
 </head>
 <body>
@@ -56,6 +58,10 @@
  </nav>
  <section id="view" aria-label="窗边的诺亚" data-ready="false">
   <button type="button" id="changeForm" title="切换原貌、Q 版和团子" hidden>原貌 ↻</button>
+  <div id="vignettes" hidden>
+   <button type="button" id="moment" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M3 17l6-6 4 4 3-3 6 5"/><circle cx="16" cy="9" r="1.6"/></svg><span aria-live="polite">配图</span></button>
+   <button type="button" id="skipMoment" aria-label="取消这张插画" hidden>×</button>
+  </div>
   <div id="pane">
    <canvas id="world" width="1536" height="864" role="img" aria-label="冬夜窗边，诺亚与你隔桌相对"></canvas>
    <button type="button" id="respond" class="spot dateSpot" hidden aria-label="轻点诺亚，和她打招呼"></button>
@@ -163,10 +169,11 @@
     <p id="draftPreview" tabindex="0" aria-label="即将发送的内容"></p>
     <label><input type="checkbox" id="adult" required>我已满 18 岁</label>
     <label><input type="checkbox" id="agree" required>同意 AI 结合公开资料处理消息和本模式最近两轮对话。</label>
+    <label class="artConsent"><input type="checkbox" id="allowArt">可选 · 同意按请求和剧情配图。只把场景选项送到站长设备绘制，图片临时保留。</label>
     <small id="gateNote"></small>
-    <small id="dubNote">本次聊天只将诺亚的日语台词逐句发到站长电脑临时合成，配中文字幕。每次回复三到五句，可随时停止。</small>
+    <small id="dubNote">配音仅发送诺亚的日语台词到站长设备临时合成，配中文字幕，可随时停止。</small>
     <div class="sendOptions"><button type="submit" id="connect" aria-describedby="dubNote">同意配音并发送</button>
-     <button type="submit" id="textSend">仅发文字</button></div>
+     <button type="submit" id="textSend">不配音发送</button></div>
    </form>
    <section id="deck" hidden aria-label="汽水话题卡">
     <div class="deckHead"><button id="askOwner" type="button" aria-pressed="true">了解站长</button>
@@ -190,6 +197,16 @@
    <p id="sipLine" lang="ja"></p>
    <p id="sipInfo">同意后，只将上面的日语台词发到站长的电脑，临时合成 AI 语音。请先确认里面没有隐私。语音仅短时可用。</p>
    <div><button id="sipDismiss" type="button" autofocus>只看文字</button><button id="sipAccept" type="button">同意并播放</button></div>
+  </dialog>
+  <dialog id="folio" aria-labelledby="sceneTitle">
+   <div><b id="sceneTitle">这一幕</b><button type="button" id="sceneOptions">配图设置</button><button type="button" id="closeScene" aria-label="关闭插画">×</button></div>
+   <img alt="诺亚的 AI 剧情插画"><p id="sceneText"></p>
+  </dialog>
+  <dialog id="artPrompt" aria-labelledby="artName">
+   <h2 id="artName">这一晚的插画</h2>
+   <p>试试说「我想看你在水族馆的照片」，或让诺亚在故事有新进展时主动配图。画好后点「看插画」，也可以在回看里找到它。</p>
+   <p>开启后，当前模式的 AI 会从对话中选择场景。只有可选的地点、物件、动作、表情和光线会发到站长设备。图片由 AI 生成，通过网站临时传递，清空或撤回后从本页移除。设备忙时会跳过。</p>
+   <div><button type="button" id="closeArt">返回</button><button type="button" id="artChoice">同意并开启配图</button></div>
   </dialog>
   <dialog id="diary" aria-labelledby="diaryTitle">
   <div class="diaryHead"><h2 id="diaryTitle">窗边手记</h2><button type="button" id="closeDiary" aria-label="回到桌边"><svg aria-hidden="true"><use href="#ic-close"></use></svg></button></div>

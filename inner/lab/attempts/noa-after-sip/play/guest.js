@@ -94,7 +94,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  const isHere=()=>active&&!hiddenByFilm&&!document.hidden&&!panel.open;
  const add=(who,msg,kind)=>{
   if(!msg)return;
-  turns.push({who,msg,kind});if(turns.length>64)turns.shift();
+  turns.push({who,msg,kind});if(turns.length>64)pictures.releaseRow(turns.shift());
  };
  function tell(msg,ms=0){
   clearTimeout(feedbackTimer);text('notice',msg);show('notice',!!msg);
@@ -129,7 +129,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   const safe=getComputedStyle(document.body);
   const outer=Math.max(240,width-(width<700?18:36)-Math.ceil(parseFloat(safe.paddingLeft)+parseFloat(safe.paddingRight)));
   // Anchor the camera to the viewport. Cards, speech and controls have different heights.
-  const reserve=narrow?55:keyboard?(typing?ai?201:173:260):width<=730?(h<=660?268:286):h<=660?273:301;
+  const reserve=narrow?55:work==='allow'?(width<440?415:width<750?390:365):keyboard?(typing?ai?201:173:260):width<=730?(h<=660?268:286):h<=660?273:301;
   let side=0,w,hpic;
   if(narrow&&!keyboard){
    side=Math.min(384,Math.max(265,Math.round(outer*.39)));
@@ -415,6 +415,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   const busy=!!waiting,gate=work==='allow',cards=work==='cards',talk=work==='talk',playing=!!cut;
   stage.dataset.panel=work;
   if(talk&&!playing)choices();
+  pictures.sync(active&&ai&&talk&&!playing&&!isFile,busy);
   show('choices',talk&&!playing);show('talkDock',talk&&!playing);
   show('permission',gate);show('deck',cards);
   show('watchBar',playing);
@@ -618,6 +619,10 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   }else opening();
   if(active)viewMode();
  }
+ const pictures=NoaPictures({$,seat:()=>client,notify:tell,change:viewMode,
+  valid:(row,mode)=>active&&mode===lane&&turns.includes(row),
+  refresh:()=>{if(panel.open&&!$('transcript').hidden)recent()}
+ });
  function opening(){
   if(lane==='daily')reply('你来啦。今天，有什么想跟我说的吗？','warm','开场',false);
   else if(lane==='intro')reply('想听一件他觉得很浪漫的小事，还是先聊聊你喜欢的相处方式？','curious','开场',false);
@@ -629,17 +634,19 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   expireIfNeeded();
   const gate=work==='allow';resetGate();
   if(lane===next){viewMode();if(gate)draft.focus();return}
-  stopVoice();japanese.forget();draft.blur();remember();
+  pictures.leave();stopVoice();japanese.forget();draft.blur();remember();
   lane=next;ai=next!=='local';client=services[next];if(ai)prior=next;
   restore();lastDraw=-10;
   $('transcript').replaceChildren();
  }
  function erase(){
+  pictures.clear(lane);
   stopVoice();japanese.forget();resetGate();
   if(cut){cut=null;sound.stop()}
   seats.delete(lane);$('transcript').replaceChildren();restore();
  }
  function resetPage(){
+  pictures.clear();
   generation++;stopVoice();clearTimeout(expiry);clearTimeout(cooldown);
   services.intro.clear();services.daily.clear();seats.clear();
   waiting='';first=true;
@@ -652,7 +659,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   if(!t.ready)return;
   if(!t.expired()){expiry=setTimeout(expireIfNeeded,t.expiresIn+50);return}
   if(lane==='intro'&&waiting)return;
-  t.clear();seats.delete('intro');
+  t.clear();pictures.clear('intro');seats.delete('intro');
   $('introTab').classList.remove('hasSession');
   if(lane==='intro'){
    erase();tell('恋爱会话已到时。聊天和草稿已清空。');
@@ -687,6 +694,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  for(const box of ['adult','agree'])$(box).addEventListener('change',prepareChat);
  function requestConsent(msg){
   work='allow';stopVoice();$('permission').reset();tell('');
+  $('allowArt').checked=client.art;
   text('draftPreview',msg);
   text('gateName',lane==='daily'?'日常聊天':'恋爱先聊聊');
   text('gateNote',lane==='daily'?'每天 10 次，间隔 15 秒。附页面路径，无法撤回。请勿填写隐私。':
@@ -703,6 +711,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
    resetGate();viewMode();tell('草稿有变，请重新确认。');return;
   }
   // Only the named consent button grants automatic speech for this seat.
+  client.art=$('allowArt').checked;
   client.auto=e.submitter===$('connect')&&!sound.muted&&japanese.supported;
   resetGate();
   await submitAI(msg,true);
@@ -722,7 +731,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   if(isFile||waiting||!active||!ai||client.remaining()||cut)return;
   const turn=generation;
   if(client.auto&&!sound.muted)japanese.prime();
-  waiting='chat';tell('');stopVoice();japanese.forget();speech=null;outage=false;viewMode();
+  pictures.next();waiting='chat';tell('');stopVoice();japanese.forget();speech=null;outage=false;viewMode();
   drawText('诺亚','我在听。让我想一想……','等候');lastDraw=-10;
   let preview;
   function update(msg){
@@ -752,6 +761,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
     $('nextLine').setAttribute('aria-label',i===preview.pages.length-1?'从头重看':'下一句');
     if(!client.voice){stopVoice();if(client.auto)tell('这段配音不完整，仍可翻看全文。',4800)}
    }else reply(result,emphasis(result),'AI 回复');
+   void pictures.attach(lane,turns.at(-1),client.takePicture());
   }catch(err){
    if(turn!==generation)return;
    if(preview){stopVoice();speech=null;lastTalk=null}
@@ -781,11 +791,12 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
   client.clear();erase();tell('已清空本页日常对话和草稿。',3600);
  }
  function recent(){
+  pictures.seen();
   const box=$('transcript');box.replaceChildren();
   for(const row of turns){
    const entry=document.createElement('div'),b=document.createElement('b'),p=document.createElement('p');
    b.textContent=row.who+' · '+row.kind;p.textContent=row.msg;
-   entry.className=row.who==='你'?'sent':'received';entry.append(b,p);box.append(entry);
+   entry.className=row.who==='你'?'sent':'received';entry.append(b,p);box.append(entry);pictures.render(row,entry);
   }
   if(!turns.length)box.textContent='还没有对话。';
  }
@@ -841,6 +852,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  }
  function leave(){
   if(waiting||!active)return;
+  pictures.leave();
   if(embedded&&frameOwner){frameOwner.dispatchEvent(new CustomEvent('return-to-movie'));return}
   if(panel.open)closeDiary();
   if(cut)finishClip();stopVoice();japanese.forget();active=false;draft.blur();
@@ -925,7 +937,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  });
  draft.addEventListener('blur',()=>requestAnimationFrame(()=>{if(active)resize()}));
  document.addEventListener('keydown',e=>{
-  if(!active||e.isComposing||e.repeat||e.ctrlKey||e.altKey||e.metaKey||panel.open)return;
+  if(pictures.open||!active||e.isComposing||e.repeat||e.ctrlKey||e.altKey||e.metaKey||panel.open)return;
   if(e.key==='Escape'){
    if(e.target===draft){draft.blur();return}
    if(waiting)return;
@@ -940,7 +952,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  });
  function watchVisibility(){
   if(!active)return;
-  if(hiddenByFilm||document.hidden){hold();japanese.forget()}else{expireIfNeeded();updateSend();resize();unhold()}
+  if(hiddenByFilm||document.hidden){pictures.leave();hold();japanese.forget()}else{expireIfNeeded();updateSend();resize();unhold()}
  }
  if(frameOwner)frameOwner.addEventListener('movie-visibility',()=>{hiddenByFilm=frameOwner.hidden;watchVisibility()});
  document.addEventListener('visibilitychange',watchVisibility);

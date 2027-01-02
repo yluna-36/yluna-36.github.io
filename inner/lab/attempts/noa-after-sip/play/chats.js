@@ -192,10 +192,46 @@ function WinterChats(){
     get valid(){return parts.every(p=>p.valid)}};
  }
 
+ // The chat service returns only a single-use grant. Never forward a question
+ // or a draft from the browser to the drawing endpoint.
+ function picture(value,bearer){
+  if(!bearer||typeof value?.ticket!=='string'||!/^[\w-]{32}$/.test(value.ticket)||!(value.ttl>0&&value.ttl<=110000))return;
+  const headers={Authorization:'Bearer '+bearer,'Content-Type':'application/json'};
+  const init={method:'POST',headers,mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',body:JSON.stringify({ticket:value.ticket})};
+  let done=false,timer,wake;
+  const ctl=new AbortController(),end=Date.now()+value.ttl;
+  function cancel(){
+   if(done)return;
+   done=true;ctl.abort();clearTimeout(timer);wake?.();
+   fetch(host+'/v1/art/cancel',{...init,keepalive:true}).catch(()=>{});
+  }
+  const wait=ms=>new Promise(ok=>{wake=ok;timer=setTimeout(ok,ms)});
+  async function read(){
+   const timeout=setTimeout(cancel,Math.max(0,end-Date.now()));
+   try{
+    await wait(2200);
+    while(!done&&Date.now()<end){
+     const r=await fetch(host+'/v1/art/read',{...init,signal:ctl.signal});
+     if(r.status===202){await r.body?.cancel();if(!done)await wait(2050);continue}
+     const size=Number(r.headers.get('Content-Length'));
+     if(r.status!==200||r.headers.get('Content-Type')!=='image/jpeg'||size<5000||size>900000||!Number.isSafeInteger(size))throw Error('unavailable');
+     const b=await r.blob();
+     if(done||b.size!==size)throw Error('incomplete');
+     done=true;return b;
+    }
+    throw Error('expired');
+   }finally{clearTimeout(timeout);cancel()}
+  }
+  return {read,cancel};
+ }
+
+
  function channel(mode){
   const daily=mode==='daily';
+  let art=false,grant;
   let visitor='',opened=0,busy=false,until=0,pending=null,history=[],epoch=0,agreed=false,voice=null,auto=false,phrases=null;
   function clear(){
+   grant?.cancel();grant=null;art=false;
    voice?.cancel();voice=null;phrases=null;auto=false;epoch++;agreed=false;visitor='';opened=0;pending=null;history=[];
    // Local clearing doesn't waive the site's cooldown.
   }
@@ -242,7 +278,7 @@ function WinterChats(){
     let r;
     try{
      const speakNow=auto&&canSpeak?.()===true;
-     const body=speakNow?{...pending,agreedV15:true}:pending;
+     const body={...pending,...(speakNow?{agreedV15:true}:{}),...(art?{agreedArt:true}:{})};
      r=await post(daily?'/v1/chat':intro+'chat',body,bearer,event=>{
       if(id!==epoch)throw Error('cancelled');
       stream.push(event);phrases=stream.rows;voice=stream.audio;
@@ -259,6 +295,7 @@ function WinterChats(){
      }else{
       phrases=full;voice=bundle(r.v15,bearer,answer,phrases);
      }
+     grant=art?picture(r.picture,bearer):null;
      history.push({role:'user',content:message},{role:'assistant',content:answer.trim()});
      history=history.slice(-4);pending=null;
      return answer.trim();
@@ -293,7 +330,7 @@ function WinterChats(){
    // The request is always empty and anonymous. No session or consent is issued.
    post('/v1/prepare',{}).catch(()=>{});
   }
-  return {warm,prepare,submit,end,clear,expired,remaining,get auto(){return auto},set auto(v){auto=v===true},get ready(){return agreed},get voice(){return voice},get phrases(){return phrases},
+  return {mode,takePicture(){const g=grant;grant=null;return g},get art(){return art},set art(v){art=v===true},warm,prepare,submit,end,clear,expired,remaining,get auto(){return auto},set auto(v){auto=v===true},get ready(){return agreed},get voice(){return voice},get phrases(){return phrases},
    get last(){return history.at(-2)?.content||''},get attempted(){return pending?.message||''},
    get expiresIn(){return visitor?Math.max(0,opened+1800000-Date.now()):0}};
  }
