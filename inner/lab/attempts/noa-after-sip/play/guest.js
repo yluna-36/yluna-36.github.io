@@ -27,28 +27,28 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  let mood='warm',gaze=0,side=0,cardNo=0,feedbackTimer=0;
  const topics=[
   {name:'樱桃',group:'相处',lines:[
-   '他怎么看慢热的人？',
-   '和新朋友聊天时，站长会留意什么？',
-   '有共同兴趣时，怎么让慢热的朋友也插得上话？',
-   '站长写过哪些和家人意见不同时的反思？',
-   '他为什么会重新想一遍家人给的建议？',
-   '从一个人反复做的选择里，能看出他的价值观吗？'
+   '他觉得，怎样的小事算浪漫？',
+   '他以前容易被什么样的人吸引？',
+   '他怎么看主动表白这件事？',
+   '他在陪伴和独处之间怎么看？',
+   '两个人意见不一时，他试过什么办法？',
+   '他对婚礼有过什么想法？'
   ]},
   {name:'青柠',group:'日常',lines:[
    '站长周末喜欢做什么？',
    '站长提过哪些兴趣？',
-   '他喜欢哪种颜色的小图标？',
-   '站长为什么会在意发型没打发胶时的样子？',
+   '什么开心的小事让他记了很久？',
+   '他想过怎么做旅行纪念册？',
    '站长给小朋友折纸飞机时，发生了什么？',
-   '站长教孩子做贪吃蛇游戏时，听到了什么点子？'
+   '他觉得两个人的家务该怎么分？'
   ]},
   {name:'香橙',group:'好奇心',lines:[
-   '站长建站的初衷是什么？',
-   '站长为什么喜欢和不同领域的人聊工作？',
-   '站长维护网站时，连什么小细节也改了？',
-   '站长对做产品的想法，后来有什么变化？',
-   '他参加开放日后，还在好奇什么？',
-   '站长做茶馆访谈时，有什么没想通的事？'
+   '第一次见面，他是怎么跟人聊起来的？',
+   '他最喜欢的动画里有哪些？',
+   '他做手办会在意哪些细节？',
+   '他以前对爱情的看法，后来怎么变了？',
+   '他读过哪些让他重新思考关系的书？',
+   '他为什么想让诺亚递汽水？'
   ]}
  ];
  // Second deck invites a reflection, without guessing anything about the visitor.
@@ -230,15 +230,16 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
    if(/辛苦|忙|累|难过|心情/.test(msg))return [['听我说说','我想再说一会儿，你先听我说，好吗？'],['轻松一点',smallTalk[1][0]]];
    return [['接着聊','可以多和我说一点吗？'],['换个话题',smallTalk[2][0]]];
   }
+  if(/他|站长|对方/.test(msg)&&/心动|浪漫|恋爱|相处|表白|喜欢什么样|吸引|感情|伴侣|陪伴|吵架|婚礼|家务/.test(msg))return [['再讲一点','还有呢？'],['聊聊日常',topics[1].lines[0]]];
   const direct=/周末|放假|休息日|假期/.test(msg);
   const work=/作品|项目|创作|动画|游戏/.test(msg);
   const social=/相处|恋爱|约会|关心|一起|关系/.test(msg);
   const first=direct?['约他出门','想从他的兴趣聊起，怎样邀他一起出门比较自然？']:
-   work?['聊聊细节',topics[2].lines[2]]:
+   work?['手办细节',topics[2].lines[2]]:
    social?['聊聊日常',topics[1].lines[0]]:['他的周末',topics[1].lines[0]];
   const second=social?['他的兴趣',topics[1].lines[1]]:
    trail.date?['试着邀约','如果想约对方'+({walk:'沿河散步',book:'逛书店',film:'看场电影'})[trail.date]+'，该怎么开口？']:
-   ['聊聊慢热',topics[0].lines[0]];
+   ['他的浪漫',topics[0].lines[0]];
   return [first,second];
  }
  function choices(opts=localPick){
@@ -512,7 +513,7 @@ function WindowTalk({draw,sound,motion:M,hasAudio,full,stopGame,backToGame,readC
  }
  function opening(){
   if(lane==='daily')reply('你来啦。今天，有什么想跟我说的吗？','warm','开场',false);
-  else if(lane==='intro')reply('想先认识一下站长，还是聊聊你喜欢的相处方式？','curious','开场',false);
+  else if(lane==='intro')reply('想听一件他觉得很浪漫的小事，还是先聊聊你喜欢的相处方式？','curious','开场',false);
   else{const line=scene.start();reply(line.text,line.pose,'本地剧情',false)}
  }
  function changeLane(next){
